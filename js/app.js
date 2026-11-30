@@ -52,7 +52,7 @@ function route() {
   const game = !!gm && openGame(gm[1]);
   const math = !lv && !game && (location.hash === "#math" || !!gm);
   const parent = !lv && location.hash === "#parent";
-  const sheet = !lv && location.hash === "#sheet";
+  const sheet = !lv && /^#sheet(?:-[a-z]+)?$/.test(location.hash);
   $("view-sheet").hidden = !sheet;
   const clock = !lv && location.hash === "#clock";
   $("view-clock").hidden = !clock;
@@ -91,7 +91,7 @@ function route() {
   else if (lv) {
     openLevel(lv);
     if (m[2]) { pset = practiceSets(lv).find((s) => s.id === m[2]) || null; setTab("practice"); }
-  } else if (drill) renderDrill(); else if (math) renderMathHome(); else if (parent) renderParent(); else if (sheet) renderSheet(); else if (clock) renderClock(); else if (bridge) renderBridge(); else if (island) renderIsland(); else if (snack) renderSnack(); else if (times) renderTimes(tm[1], tm[2]); else if (duo) renderDuo(); else if (abacus) renderAbacus(); else if (!game) renderHome();
+  } else if (drill) renderDrill(); else if (math) renderMathHome(); else if (parent) renderParent(); else if (sheet) renderSheet(location.hash.slice(7)); else if (clock) renderClock(); else if (bridge) renderBridge(); else if (island) renderIsland(); else if (snack) renderSnack(); else if (times) renderTimes(tm[1], tm[2]); else if (duo) renderDuo(); else if (abacus) renderAbacus(); else if (!game) renderHome();
   window.scrollTo(0, 0);
 }
 

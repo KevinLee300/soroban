@@ -56,7 +56,7 @@ test("加法、減法、湊一湊、平分：算式正確，中班的數字範�
 test("數字接龍、找規律、數錢幣、形狀的邊", () => {
   each("next", (q) => assert.equal(picked(q), q.meta.ans));
   each("pattern", (q, level) => { if (level === 3) assert.equal(picked(q), q.meta.ans); else assert.equal(picked(q), q.meta.unit[q.meta.cut]); });
-  each("coins", (q) => { assert.equal(picked(q), q.meta.tens * 10 + q.meta.fives * 5 + q.meta.ones); assert.ok(picked(q) <= 29); });
+  each("coins", (q) => { assert.equal(picked(q), q.meta.tens * 10 + q.meta.fives * 5 + q.meta.ones); assert.ok(picked(q) <= 60); });
   each("shape", (q, level) => { if (level === 3) assert.equal(picked(q), q.meta.ans); else assert.equal(picked(q), q.meta.name); });
 });
 
@@ -104,29 +104,30 @@ test("小故事：重新算一次故事裡的數字，答案要一樣，而且�
   assert.equal(ans, expect, q.say);
 }));
 
-test("誰最高：照線索排出來的順序，答案是最前面或最後面那一個", () => each("order", (q) => {
-  const { rank, low } = q.meta;
-  assert.equal(picked(q), low ? rank.at(-1) : rank[0]);
-  // 每一句線索都要跟真正的順序一致
-  for (const fact of q.say.split("。")[0].split("，")) {
-    const [, a, b, word] = fact.match(/^(.+)比(.+)(高|矮|重|輕|快|慢)$/);
-    const higher = ["高", "重", "快"].includes(word);
-    assert.ok(higher ? rank.indexOf(a) < rank.indexOf(b) : rank.indexOf(a) > rank.indexOf(b), fact);
-  }
-  assert.equal(q.say.split("，").length, rank.length - 1);
+test("誰最高：從同一地面看花朵高度，選最高或最矮的圖片", () => each("order", (q) => {
+  const shown = q.choices.map(c => +c.html.match(/data-height="(\d+)"/)[1]);
+  assert.equal(shown[q.answer], q.meta.low ? Math.min(...shown) : Math.max(...shown));
+  assert.equal(new Set(shown).size, shown.length);
+  assert.equal(q.pic, true);
+  assert.ok(q.choices.every(c => c.html.includes('viewBox="0 0 100 190"') && c.html.includes('M9 176h82')));
+  assert.ok(!q.text && !q.say.includes("比"));
 }));
 
-test("哪個不一樣、數字機器", () => {
+test("哪個不一樣、數字小火車", () => {
   each("odd", (q) => {
     const htmls = q.choices.map((c) => c.html), odd = htmls[q.answer];
     assert.equal(htmls.filter((h) => h === odd).length, 1);
     assert.equal(new Set(htmls).size, 2);
   });
-  each("machine", (q) => {
-    const f = { "加": (x, k) => x + k, "減": (x, k) => x - k }[q.meta.rule[0]];
-    const k = +q.meta.rule.match(/\d+/)[0], x = q.meta.xs[2];
-    assert.equal(picked(q), f ? f(x, k) : x * 2);
-    assert.ok(picked(q) >= 0);
+  each("machine", (q, level) => {
+    const { cells, step } = q.meta;
+    assert.equal(cells.length, 6);
+    for (let i = 1; i < cells.length; i++) assert.equal(cells[i] - cells[i - 1], step);
+    assert.equal(picked(q), cells.at(-1));
+    assert.ok((level === 1 ? [1] : level === 2 ? [1, 2] : [2, 5]).includes(step));
+    assert.equal((q.scene.match(/class="train-wagon(?: |")/g) || []).length, 6);
+    assert.equal((q.scene.match(/ missing"/g) || []).length, 1);
+    assert.ok(!q.scene.includes("機器"));
   });
 });
 
@@ -149,4 +150,29 @@ test("綜合挑戰：10 題都來自不同的遊戲，題目標示是哪一種�
   const seen = new Set();
   for (let i = 0; i < 18 * 3; i++) seen.add(makeQuestion(MIX, 2).from);
   assert.equal(seen.size, 18);
+});
+
+test("看圖小故事：圖案數量與刪除線可直接算出答案", () => each("story", (q, level) => {
+  const { a, b, op } = q.meta;
+  assert.equal((q.scene.match(/class="story-token/g) || []).length, op === "+" ? a + b : a);
+  assert.equal((q.scene.match(/story-token eaten/g) || []).length, op === "-" ? b : 0);
+  assert.equal(picked(q), op === "+" ? a + b : a - b);
+  assert.ok(picked(q) <= (level === 1 ? 5 : level === 2 ? 10 : 18));
+}));
+
+test("數錢幣：同一輪從十元，循序加入五元和一元", () => {
+  for (const level of [1, 2, 3]) {
+    const qs = Array.from({ length: 10 }, (_, i) => makeQuestion(findGame("coins"), level, Math.random, i));
+    qs.forEach((q, i) => {
+      const { tens, fives, ones } = q.meta;
+      assert.equal(tens, level === 1 ? i % 5 + 1 : Math.floor(i / 2) + 1);
+      assert.equal(fives, level === 1 ? 0 : level === 2 ? i % 2 + 1 : 1);
+      assert.equal(ones, level === 3 ? i % 2 + 1 : 0);
+      assert.equal((q.scene.match(/class="kcoin c10"/g) || []).length, tens);
+      assert.equal((q.scene.match(/class="kcoin c5"/g) || []).length, fives);
+      assert.equal((q.scene.match(/class="kcoin c1"/g) || []).length, ones);
+      assert.equal(picked(q), tens * 10 + fives * 5 + ones);
+    });
+    if (level > 1) assert.ok(qs.every((q, i) => i === 0 || picked(q) > picked(qs[i - 1])));
+  }
 });

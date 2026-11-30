@@ -44,6 +44,7 @@
     </div>
     <a class="catalog-entry" href="#catalog"><span><b>找學習活動</b><small>選程度、學習方式或數學主題</small></span><span aria-hidden="true">→</span></a>
     <div class="board daily" id="daily"></div>
+    <div class="board reward-board" id="homeRewards"></div>
     <h2>常用教室</h2>
     <div class="homecards">
     <a class="lvcard timescard" href="#grade2"><span class="lvnum">二</span><span class="lvtext"><b>二上數學教室</b><small>學兩步驟加減、乘法、看時鐘和圖形</small></span></a>
@@ -90,6 +91,7 @@
       <h1>學習紀錄</h1>
       <p class="lead">給家長看的。現在看的是「<b id="pWho"></b>」的紀錄，要看別人請回首頁換「誰在練習」。紀錄只存在這台裝置。</p>
     </div>
+    <div class="board reward-board" id="parentRewards"></div>
     <div class="board pboard">
       <h2>最近 7 天</h2>
       <div class="pdays" id="pDays"></div>
@@ -137,7 +139,10 @@
     </div>
     <a class="lvcard mixcard" href="#math-mix" id="mathMix"></a>
     <a class="lvcard clockcard" href="#clock"><span class="lvnum">鐘</span><span class="lvtext"><b>時鐘小學堂</b><small>跟著時鐘滴答、小烏龜和小兔子，一步一步學會整點和半點</small></span></a>
-    <a class="lvcard sheetcard" href="#sheet"><span class="lvnum">練</span><span class="lvtext"><b>數學練習單</b><small>選一種題目連續練習，或挑戰六種混合題。填格子、一次交卷，也可以列印</small></span></a>
+    <div class="stack tight">
+      <div><h2>數學練習單</h2><p class="tip">直接選題型，每張題數加倍。把答案填進格子，也可以列印。</p></div>
+      <div class="levels" id="mathSheets"></div>
+    </div>
     <h2>動手玩數學</h2>
     <div class="levels">
       <a class="lvcard" href="#play-market"><span class="lvnum">市</span><span class="lvtext"><b>硬幣小市集</b><small>買點心，試著付剛剛好的錢。</small></span></a>
@@ -338,6 +343,7 @@
       <div id="tStars" class="rstars"></div>
       <div class="dscore"><b id="tScore">0</b><small id="tUnit">分</small></div>
       <p id="tText" class="caption"></p>
+      <a class="btn" href="#home">🪙 查看今日獎勵</a>
       <div class="twrong" id="tWrong"></div>
       <div class="ctrls">
         <button class="btn primary" id="tAgain">再來一次</button>
@@ -508,11 +514,12 @@
         <button class="btn" id="sPrint">列印</button>
       </div>
     </div>
-    <div class="print-only print-head"><b id="sPrintTitle">數學練習單</b><span>姓名：＿＿＿＿＿＿　日期：＿＿＿＿＿＿　答對：＿＿＿ 格</span></div>
+    <span id="sPrintTitle" hidden></span>
     <div class="board drill-result no-print" id="sResult" hidden>
       <div id="sStars" class="rstars"></div>
       <div class="dscore"><b id="sScore">0</b><small>分</small></div>
       <p id="sText" class="caption"></p>
+      <a class="btn" href="#home">🪙 查看今日獎勵</a>
       <div class="ctrls">
         <button class="btn primary" id="sRetry">同一張再寫一次</button>
         <button class="btn" id="sNew2">換一張</button>
@@ -547,6 +554,7 @@
     <div class="board result" id="gResult" hidden>
       <div id="gStars" class="rstars"></div>
       <p id="gText" class="caption"></p>
+      <a class="btn" href="#home">🪙 查看今日獎勵</a>
       <p id="gBest" class="tip"></p>
       <div class="ctrls">
         <button class="btn primary" id="gAgain">再玩一次</button>
@@ -669,6 +677,7 @@
       <div class="board result" id="result" hidden>
         <div id="rStars" class="rstars"></div>
         <p id="rText" class="caption"></p>
+      <a class="btn" href="#home">🪙 查看今日獎勵</a>
         <p id="rBest" class="tip"></p>
         <div class="ctrls">
           <button class="btn primary" id="again">再練一次</button>

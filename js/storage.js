@@ -1,3 +1,5 @@
+import { addRewardSession, markRewardPaid } from "./rewards.js";
+
 const KEY = "soroban.progress.v1";
 const PROFILES = "soroban.profiles.v1";
 const ACTIVE = "soroban.activeProfile.v1";
@@ -66,7 +68,11 @@ export function loadLog() {
 // 完成一次練習就記一筆：{ d 日期, t 時間, id 項目代號, label 項目名稱, c 答對, n 題數, sec 花幾秒, w 答錯的題目 }
 export function logSession({ id, label, correct, total, sec = 0, wrong = [] }) {
   const log = loadLog();
-  log.push({ d: today(), t: Date.now(), id: String(id), label, c: correct, n: total, sec: Math.max(0, Math.round(sec)), w: wrong.slice(0, 10) });
+  const entry = { d: today(), t: Date.now(), id: String(id), label, c: correct, n: total, sec: Math.max(0, Math.round(sec)), w: wrong.slice(0, 10) };
+  log.push(entry);
+  const rewards = loadRewards();
+  const next = addRewardSession(rewards, entry);
+  if (next !== rewards) saveRewards(next);
   while (log.length > 500) log.shift();
   try { localStorage.setItem(scoped(LOG), JSON.stringify(log)); } catch { /* Storage may be unavailable. */ }
 }
@@ -121,4 +127,25 @@ export function logSessionAs(name, entry) {
   const keep = activeProfile();
   if (name === keep || !loadProfiles().includes(name)) { logSession(entry); return; }
   try { localStorage.setItem(ACTIVE, name); logSession(entry); } finally { try { localStorage.setItem(ACTIVE, keep); } catch { /* 存不了就算了 */ } }
+}
+
+/* ---------- 每日獎勵：清除學習紀錄不會重設已領資格 ---------- */
+const REWARDS = "soroban.rewards.v1";
+export function loadRewards() {
+  try {
+    const value = JSON.parse(localStorage.getItem(scoped(REWARDS))) || {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter(([day, row]) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(day) && row && Array.isArray(row.activities) &&
+      row.activities.every(a => a && typeof a.id === "string" && typeof a.label === "string") &&
+      Number.isFinite(row.earnedAt) && Number.isFinite(row.paidAt)));
+  } catch { return {}; }
+}
+function saveRewards(value) {
+  try { localStorage.setItem(scoped(REWARDS), JSON.stringify(value)); return true; }
+  catch { return false; }
+}
+export function recordRewardPayment(day) {
+  const rows = loadRewards(), next = markRewardPaid(rows, day, Date.now());
+  return next !== rows && saveRewards(next);
 }

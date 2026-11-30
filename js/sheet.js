@@ -1,4 +1,4 @@
-// 數學練習單的出題：一頁 6 個區塊，小朋友把答案填在格子裡，最後一次交卷。
+// 數學練習單的出題：一張 12 個區塊，列印分成兩頁，小朋友把答案填在格子裡，最後一次交卷。
 // 純邏輯，不碰 DOM，可以用 node --test 測試。難度 1 簡單、2 普通、3 挑戰。
 // 每一個要填的格子都有 ans（數字，或比大小的 ">"、"<"、"="）。
 
@@ -84,18 +84,20 @@ export const SHEET_TYPES = [
   { id: "subs", title: "減一減", tip: "劃掉的是拿走的" },
   { id: "finds", title: "找數字", tip: "格子裡是多少，算式才會對" },
 ];
+export const SHEET_MODES = [{ id: "mix", title: "混合題", tip: "六種題目交替練習" }, ...SHEET_TYPES];
+export const sheetProgressId = (kind, level) => kind === "mix" ? `sheet.${level}` : `sheet.${kind}.${level}`;
 const generators = { seq, compare, bonds, adds, subs, finds };
 
-// 混合題每種各一區；單一題型連續練六區，沿用相同難度與出題規則。
+// 一張十二區：混合題每種兩區，單一題型連續練習。列印每六區一頁。
 export function makeSheetSections(level = 2, kind = "mix", rng = Math.random) {
   if (kind !== "mix" && !SHEET_TYPES.some((t) => t.id === kind)) throw new RangeError("未知的練習單題型");
-  return SHEET_TYPES.map((type) => {
-    const id = kind === "mix" ? type.id : kind;
+  return Array.from({ length: 12 }, (_, i) => {
+    const id = kind === "mix" ? SHEET_TYPES[i % SHEET_TYPES.length].id : kind;
     return { kind: id, data: generators[id](level, rng) };
   });
 }
 export function makeSheet(level = 2, rng = Math.random) {
-  return { level, ...Object.fromEntries(makeSheetSections(level, "mix", rng).map((s) => [s.kind, s.data])) };
+  return { level, ...Object.fromEntries(SHEET_TYPES.map(({ id }) => [id, generators[id](level, rng)])) };
 }
 
 // 把整張練習單要填的格子照順序列出來：[{ ans, label }]，label 是學習紀錄裡顯示的題目
