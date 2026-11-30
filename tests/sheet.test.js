@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SHEET_TYPES, makeSheet, makeSheetSections, sheetBlanks } from "../js/sheet.js";
+import { SHEET_TYPES, SHEET_MODES, sheetProgressId, makeSheet, makeSheetSections, sheetBlanks } from "../js/sheet.js";
 
 test("練習單：6 個區塊、13 個格子，每格都有答案", () => {
   for (const level of [1, 2, 3]) for (let k = 0; k < 300; k++) {
@@ -41,10 +41,10 @@ test("練習單：同一個區塊的兩題不會一模一樣", () => {
   }
 });
 
-test("練習單系列：六種單一題型各連續六區，答案依畫面順序排列", () => {
+test("練習單系列：六種單一題型各連續十二區，答案依畫面順序排列", () => {
   for (const level of [1, 2, 3]) for (const { id } of SHEET_TYPES) for (let k = 0; k < 100; k++) {
     const sections = makeSheetSections(level, id);
-    assert.equal(sections.length, 6);
+    assert.equal(sections.length, 12);
     assert.ok(sections.every((s) => s.kind === id));
     const expected = sections.flatMap(({ kind, data }) => {
       if (kind === "seq") return data.cells.filter((c) => c.blank).map((c) => c.v);
@@ -52,19 +52,19 @@ test("練習單系列：六種單一題型各連續六區，答案依畫面順�
     });
     const blanks = sheetBlanks(sections);
     assert.deepEqual(blanks.map((b) => b.ans), expected);
-    assert.equal(blanks.length, id === "compare" ? 18 : 12);
+    assert.equal(blanks.length, id === "compare" ? 36 : 24);
     assert.ok(blanks.every((b) => b.label.length > 2));
   }
 });
 
-test("混合題保留六種題型、13 格與既有 makeSheet 介面", () => {
+test("混合題每種兩區、26 格，舊 makeSheet 仍為13格", () => {
   let seed = 17;
   const rng = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
   const sections = makeSheetSections(2, "mix", rng);
-  assert.deepEqual(sections.map((s) => s.kind), SHEET_TYPES.map((t) => t.id));
+  assert.deepEqual(sections.map((s) => s.kind), [...SHEET_TYPES, ...SHEET_TYPES].map((t) => t.id));
   seed = 17;
-  assert.deepEqual(sheetBlanks(sections), sheetBlanks(makeSheet(2, rng)));
-  assert.equal(sheetBlanks(sections).length, 13);
+  assert.deepEqual(sheetBlanks(sections.slice(0, 6)), sheetBlanks(makeSheet(2, rng)));
+  assert.equal(sheetBlanks(sections).length, 26);
   assert.throws(() => makeSheetSections(2, "unknown"), RangeError);
 });
 
@@ -72,5 +72,18 @@ test("練習單：三種難度的加減法每一題都有甜甜圈圖", () => {
   for (const level of [1, 2, 3]) for (let k = 0; k < 200; k++) {
     const s = makeSheet(level);
     for (const q of [...s.adds, ...s.subs]) assert.equal(q.pic, true);
+  }
+});
+
+test("七種入口與既有星星代號相容，加倍後須答對至少九成才三顆星", async () => {
+  const { stars } = await import("../js/logic.js");
+  assert.equal(SHEET_MODES.length, 7);
+  assert.equal(sheetProgressId("mix", 2), "sheet.2");
+  assert.equal(sheetProgressId("adds", 1), "sheet.adds.1");
+  for (const mode of SHEET_MODES) {
+    const total = sheetBlanks(makeSheetSections(1, mode.id)).length;
+    const need = Math.ceil(total * .9);
+    assert.equal(stars(need - 1, total), 2);
+    assert.equal(stars(need, total), 3);
   }
 });

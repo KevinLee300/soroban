@@ -1,5 +1,6 @@
 // 幼兒數學的畫面：遊戲地圖、選難度、10 題選擇題、星星。出題在 kids.js。
 import { GROUPS, LEVEL_NAMES, MIX, describe, findGame, makeQuestion } from "./kids.js";
+import { SHEET_MODES, sheetProgressId } from "./sheet.js";
 import { stars } from "./logic.js";
 import { canSpeak, speak, stopSpeak } from "./speech.js";
 import { loadProgress, saveStars, logSession } from "./storage.js";
@@ -19,6 +20,10 @@ export function renderMathHome() {
   const prog = loadProgress();
   const mixBest = Math.max(0, ...[1, 2, 3].map((lv) => prog[key(MIX, lv)] || 0));
   $("mathMix").innerHTML = `<span class="lvnum">混</span><span class="lvtext"><b>${MIX.title}</b><small>${MIX.sub}。數數、加減、形狀、時鐘、錢幣、動動腦都會出</small></span>${starHTML(mixBest)}`;
+  $("mathSheets").innerHTML = SHEET_MODES.map((mode) => {
+    const best = Math.max(0, ...[1, 2, 3].map((lv) => prog[sheetProgressId(mode.id, lv)] || 0));
+    return `<a class="lvcard sheetcard" href="#sheet-${mode.id}"><span class="lvtext"><b>${mode.title}</b><small>${mode.tip}</small></span>${starHTML(best)}</a>`;
+  }).join("");
   $("mathGroups").innerHTML = GROUPS.map((grp) => `<div class="stack tight"><h2>${grp.title}</h2><div class="levels">${
     grp.games.map((g) => {
       const best = Math.max(0, ...[1, 2, 3].map((lv) => prog[key(g, lv)] || 0));
@@ -35,9 +40,9 @@ export function openGame(id) {
   $("gTitle").textContent = game.title;
   $("gSub").textContent = game.sub;
   $("gVoice").hidden = !canSpeak;
-  // 預設從還沒拿到三顆星的最低難度開始
+  // 數錢先重溫十元；其他遊戲從還沒三顆星的最低難度開始
   const prog = loadProgress();
-  G.level = [1, 2, 3].find((lv) => (prog[key(game, lv)] || 0) < 3) || 3;
+  G.level = game.id === "coins" ? 1 : [1, 2, 3].find((lv) => (prog[key(game, lv)] || 0) < 3) || 3;
   start();
   return true;
 }
@@ -72,7 +77,7 @@ function start() {
 function nextQ() {
   if (G.i >= TOTAL) return finish();
   let q, tries = 0;
-  do { q = makeQuestion(G.game, G.level); tries++; } while (G.q && q.say + q.scene === G.q.say + G.q.scene && tries < 20);
+  do { q = makeQuestion(G.game, G.level, Math.random, G.i); tries++; } while (G.q && q.say + q.scene === G.q.say + G.q.scene && tries < 20);
   G.q = q; G.firstTry = true; G.locked = false;
   $("gProg").textContent = `第 ${G.i + 1} / ${TOTAL} 題　答對 ${G.correct} 題`;
   $("gBar").style.width = `${(G.i / TOTAL) * 100}%`;
@@ -81,8 +86,8 @@ function nextQ() {
   $("gTag").hidden = !q.tag;
   $("gScene").innerHTML = q.scene;
   $("gScene").hidden = !q.scene;
-  $("gChoices").className = "gchoices" + (q.pic ? " pic" : "") + (q.rows ? " rows" : "") + (q.big ? " bignum" : "") + (q.text ? " text" : "");
-  $("gChoices").innerHTML = q.choices.map((c, i) => `<button class="gchoice" data-i="${i}" aria-label="選項 ${i + 1}">${c.html}</button>`).join("");
+  $("gChoices").className = "gchoices" + (q.pic ? " pic" : "") + (q.rows ? " rows" : "") + (q.big ? " bignum" : "") + (q.text ? " text" : "") + (q.height ? " height-choices" : "");
+  $("gChoices").innerHTML = q.choices.map((c, i) => `<button class="gchoice" data-i="${i}" aria-label="${c.label || `選項 ${i + 1}`}">${c.html}</button>`).join("");
   $("gFb").textContent = ""; $("gFb").className = "fb";
   say(q.say);
 }

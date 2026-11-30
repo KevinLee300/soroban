@@ -368,6 +368,7 @@ h2 { font-family: var(--f-display); font-weight: 400; font-size: 22px; margin: 0
 /* 數學練習單：一頁 6 個區塊，填格子 */
 .sheetcard { border-color: var(--t5e); }
 .sheetcard .lvnum { background: var(--minus); font-family: var(--f-display); font-weight: 400; font-size: 20px; }
+.sheet-page { display: contents; }
 .sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .spanel { border: 3px solid var(--pe); background: var(--pt); border-radius: 20px; padding: 14px 14px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; break-inside: avoid; }
 .spanel.p1 { --pt: var(--t1); --pe: var(--t1e); } .spanel.p2 { --pt: var(--t2); --pe: var(--t2e); }
@@ -437,7 +438,10 @@ h2 { font-family: var(--f-display); font-weight: 400; font-size: 22px; margin: 0
 @media print {
   #view-math, #view-game, #view-parent, #view-drill:not(:target) { }
   #view-sheet { gap: 6px; }
-  .sheet { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .sheet { display: block; }
+  .sheet-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; break-after: page; }
+  .sheet-page:last-child { break-after: auto; }
+  .sheet-page .print-head { grid-column: 1 / -1; }
   .spanel { background: #fff; border-color: #999; border-width: 2px; padding: 8px 10px; gap: 6px; }
   .sheet .sbody, .sheet .squestion { gap: 6px; }
   .sheet .squestion + .squestion { padding-top: 6px; }
@@ -942,3 +946,36 @@ body.duo-on { overflow: hidden; }
 .flower-cell { display: grid; place-items: center; font: inherit; font-size: 24px; min-height: 46px; background: var(--panel); border: 0; }
 .flower-cell:nth-child(4n + 2) { border-right: 3px dashed var(--plus); }
 button.flower-cell { background: var(--t4); }
+
+/* 幼兒看圖：小故事、高矮花朵與數字小火車 */
+.story-scene { width: 100%; display: grid; justify-items: center; gap: 10px; }
+.story-friend { font-size: 48px; line-height: 1.1; }
+.story-math { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+.story-pile { display: grid; grid-template-columns: repeat(var(--story-cols), minmax(0, 1fr)); gap: 3px; padding: 6px; max-width: 100%; border: 2px dashed var(--t4e); border-radius: 16px; background: var(--panel); }
+.story-token { position: relative; display: grid; place-items: center; font-size: clamp(18px, 4vw, 28px); line-height: 1.25; }
+.story-token.eaten::after { content: ""; position: absolute; width: 110%; height: 4px; background: #E53935; transform: rotate(-45deg); border-radius: 4px; }
+.story-question { flex-basis: 100%; text-align: center; font: 600 36px var(--f-num); }
+.height-prompt { font: 600 36px var(--f-num); }
+.gchoices.pic.height-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gchoices.pic.height-choices:has(> :last-child:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.height-choices .gchoice { padding: 4px; min-width: 0; }
+.height-flower { display: block; width: 100%; max-height: 260px; }
+.kid-train { width: min(100%, 580px); padding: 8px 0 18px; }
+.train-engine { display: block; font-size: 48px; line-height: 1.2; }
+.train-wagons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; border-bottom: 3px solid var(--line); padding-bottom: 10px; }
+.train-wagon { position: relative; min-width: 0; display: grid; place-items: center; height: 1.8em; border: 2px solid var(--t1e); border-radius: 8px; background: var(--panel); font: 600 clamp(20px, 5vw, 34px) var(--f-num); }
+.train-wagon:nth-child(3n + 2) { border-color: var(--t3e); }
+.train-wagon:nth-child(3n) { border-color: var(--t6e); }
+.train-wagon::after { content: ""; position: absolute; bottom: -8px; left: 18%; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); box-shadow: 18px 0 var(--muted); }
+.train-wagon.missing { border-style: dashed; color: var(--minus); background: var(--minus-soft); }
+.coin-lesson { display: grid; justify-items: center; gap: 12px; width: 100%; }
+.coin-rule { font: 600 clamp(20px, 5vw, 28px) var(--f-num); color: var(--muted); }
+
+/* 每日獎勵（只記資格；由家長手動補發）。 */
+.reward-board { padding:clamp(16px,3vw,28px); }
+.reward-stamps { display:flex; gap:12px; margin:12px 0; }
+.reward-stamps span { display:grid; place-items:center; width:54px; height:54px; border:2px solid var(--line); border-radius:50%; font-size:34px; color:var(--muted); }
+.reward-stamps .earned { background:var(--t4); border-color:var(--t4e); color:var(--ink); }
+.reward-board summary { cursor:pointer; font-weight:700; padding:12px 0; }
+.reward-payment { border-top:1px solid var(--line); padding:16px 0; }
+.reward-payment .btn { white-space:normal; text-align:left; }

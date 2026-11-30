@@ -204,16 +204,19 @@ function pattern(level, rng) {
   };
 }
 
-function coins(level, rng) {
-  let tens = 0, fives = 0, ones;
-  if (level === 1) ones = rnd(rng, 1, 9);
-  else if (level === 2) { fives = 1; ones = rnd(rng, 0, 4); }
-  else { do { tens = rnd(rng, 0, 2); fives = rnd(rng, 0, 1); ones = rnd(rng, 0, 4); } while (tens * 10 + fives * 5 + ones < 6 || tens + fives === 0); }
-  const total = tens * 10 + fives * 5 + ones;
+// 單獨練習依題號循序出題；綜合題或純邏輯呼叫則抽取其中一步。
+function coins(level, rng, questionIndex) {
+  const i = Number.isInteger(questionIndex) && questionIndex >= 0 ? questionIndex % 10 : rnd(rng, 0, 9);
+  const tens = level === 1 ? i % 5 + 1 : Math.floor(i / 2) + 1;
+  const fives = level === 1 ? 0 : level === 2 ? i % 2 + 1 : 1;
+  const ones = level === 3 ? i % 2 + 1 : 0;
+  const total = tens * 10 + fives * 5 + ones, unit = level === 1 ? 10 : level === 2 ? 5 : 1;
+  const near = shuffle([-2, -1, 1, 2].map(n => total + n * unit).filter(n => n >= 0), rng);
+  const vals = [total, ...near.slice(0, level === 1 ? 2 : 3)].sort((a, b) => a - b);
   return {
-    say: "這些錢一共是幾元？",
-    scene: `<div class="krow coins">${coin(10).repeat(tens)}${coin(5).repeat(fives)}${coin(1).repeat(ones)}</div>`,
-    ...numChoices(total, rng, 4, 1), meta: { tens, fives, ones, ans: total },
+    say: level === 1 ? `${tens} 個十元，一共是幾元？` : "這些錢一共是幾元？",
+    scene: `<div class="coin-lesson"><div class="krow coins">${coin(10).repeat(tens)}${coin(5).repeat(fives)}${coin(1).repeat(ones)}</div><span class="coin-rule">${level === 1 ? "10 → 20 → 30 → …" : level === 2 ? "10 ＋ 5" : "10 ＋ 5 ＋ 1"}</span></div>`,
+    choices: vals.map(numBtn), answer: vals.indexOf(total), meta: { tens, fives, ones, ans: total },
   };
 }
 
@@ -258,44 +261,40 @@ function clockpick(level, rng) {
 }
 
 /* ---------- 動動腦 ---------- */
-const NAMES = ["小明", "小華", "小美", "小安", "小樂"];
 const THINGS = [
-  { n: "糖果", u: "顆", lose: "吃掉" }, { n: "蘋果", u: "個", lose: "吃掉" }, { n: "餅乾", u: "片", lose: "吃掉" },
-  { n: "氣球", u: "個", lose: "飛走" }, { n: "貼紙", u: "張", lose: "送給朋友" }, { n: "積木", u: "塊", lose: "借給朋友" },
+  { n: "糖果", u: "顆", icon: "🍬" }, { n: "蘋果", u: "個", icon: "🍎" },
+  { n: "餅乾", u: "片", icon: "🍪" }, { n: "氣球", u: "個", icon: "🎈" },
+  { n: "星星貼紙", u: "張", icon: "⭐" }, { n: "積木", u: "塊", icon: "🧱" },
 ];
+const storyPile = (n, item, eaten = 0) => `<span class="story-pile" style="--story-cols:${Math.min(n, 5)}" role="img" aria-label="${n} ${item.u}${item.n}${eaten ? `，拿走 ${eaten} ${item.u}` : ""}">${Array.from({ length: n }, (_, i) => `<span class="story-token${i >= n - eaten ? " eaten" : ""}" aria-hidden="true">${item.icon}</span>`).join("")}</span>`;
 function story(level, rng) {
-  const [n1, n2] = shuffle(NAMES, rng), it = pick(THINGS, rng), u = it.u;
-  let say, ans;
-  if (level === 1) {
-    if (rng() < 0.5) { const a = rnd(rng, 1, 8), b = rnd(rng, 1, 10 - a - 1 + 1); ans = a + b; say = `${n1}有 ${a} ${u}${it.n}，媽媽再給 ${b} ${u}，現在有幾${u}？`; }
-    else { const a = rnd(rng, 2, 10), b = rnd(rng, 1, a - 1); ans = a - b; say = `${n1}有 ${a} ${u}${it.n}，${it.lose} ${b} ${u}，還剩幾${u}？`; }
-  } else if (level === 2) {
-    if (rng() < 0.5) { const a = rnd(rng, 1, 6), b = rnd(rng, 1, 9 - a), c = rnd(rng, 1, a + b - 1); ans = a + b - c; say = `${n1}有 ${a} ${u}${it.n}，媽媽再給 ${b} ${u}，後來${it.lose} ${c} ${u}，現在有幾${u}？`; }
-    else { const a = rnd(rng, 3, 9), b = rnd(rng, 1, a - 1), c = rnd(rng, 1, 10 - (a - b)); ans = a - b + c; say = `${n1}有 ${a} ${u}${it.n}，${it.lose} ${b} ${u}，後來媽媽再給 ${c} ${u}，現在有幾${u}？`; }
-  } else {
-    const kind = rnd(rng, 0, 3), a = rnd(rng, 3, 9), b = rnd(rng, 1, 8);
-    if (kind === 0) { ans = a + b; say = `${n1}有 ${a} ${u}${it.n}，${n2}比${n1}多 ${b} ${u}，${n2}有幾${u}？`; }
-    else if (kind === 1) { const big = a + b; ans = a; say = `${n1}有 ${big} ${u}${it.n}，${n2}比${n1}少 ${b} ${u}，${n2}有幾${u}？`; }
-    else if (kind === 2) { ans = a + b; say = `${n1}有 ${a} ${u}${it.n}，${n2}有 ${b} ${u}，兩個人一共有幾${u}？`; }
-    else { const big = a + b; ans = b; say = `${n1}有 ${big} ${u}${it.n}，${n2}有 ${a} ${u}，${n1}比${n2}多幾${u}？`; }
-  }
-  return { say, scene: "", ...numChoices(ans, rng, 4, 0), meta: { ans } };
+  const item = pick(THINGS, rng), hi = level === 1 ? 5 : level === 2 ? 10 : 18;
+  const op = rng() < 0.5 ? "+" : "-", a = rnd(rng, op === "+" ? 1 : 2, op === "+" ? hi - 1 : hi);
+  const b = rnd(rng, 1, op === "+" ? hi - a : a), ans = op === "+" ? a + b : a - b;
+  const say = op === "+" ? `小兔有 ${a} ${item.u}${item.n}，媽媽再給 ${b} ${item.u}，現在有幾${item.u}？`
+    : `小兔有 ${a} ${item.u}${item.n}，拿走 ${b} ${item.u}，還剩幾${item.u}？`;
+  return {
+    say,
+    scene: `<div class="story-scene"><span class="story-friend" role="img" aria-label="小兔">🐰</span><div class="story-math">${storyPile(a, item, op === "-" ? b : 0)}${op === "+" ? `<span class="kop" aria-hidden="true">+</span>${storyPile(b, item)}` : ""}<span class="story-question" aria-hidden="true">= ?</span></div></div>`,
+    ...numChoices(ans, rng, level === 1 ? 3 : 4, 0), meta: { a, b, op, ans, thing: item.n },
+  };
 }
 
-const ANIMALS = ["小貓", "小狗", "小兔", "小熊", "小豬", "小猴"];
-const TRAITS = [{ hi: "高", lo: "矮" }, { hi: "重", lo: "輕" }, { hi: "快", lo: "慢" }];
+function flower(height, color) {
+  const y = 168 - height;
+  return `<svg class="height-flower" data-height="${height}" viewBox="0 0 100 190" aria-hidden="true"><path d="M50 ${y + 12}V170M50 ${168 - height * .35}q-24-${height * .2}-29-${height * .08}q6 ${height * .2} 29 ${height * .1}M50 ${168 - height * .6}q24-${height * .2} 29-${height * .08}q-6 ${height * .2}-29 ${height * .1}" fill="#81C784" stroke="#388E3C" stroke-width="4" stroke-linecap="round"/><g fill="${color}" stroke="#7B4D35" stroke-width="1.5"><circle cx="50" cy="${y - 10}" r="11"/><circle cx="62" cy="${y}" r="11"/><circle cx="57" cy="${y + 12}" r="11"/><circle cx="43" cy="${y + 12}" r="11"/><circle cx="38" cy="${y}" r="11"/></g><circle cx="50" cy="${y + 2}" r="10" fill="#FFE082"/><circle cx="46" cy="${y}" r="1.5" fill="#3E2723"/><circle cx="54" cy="${y}" r="1.5" fill="#3E2723"/><path d="M46 ${y + 6}q4 4 8 0" fill="none" stroke="#3E2723" stroke-width="1.5"/><path d="M9 176h82" stroke="#81C784" stroke-width="5" stroke-linecap="round"/></svg>`;
+}
 function order(level, rng) {
-  const k = level === 3 ? 4 : 3, rank = shuffle(ANIMALS, rng).slice(0, k), tr = pick(TRAITS, rng); // rank[0] 最高
-  let facts = [];
-  for (let i = 0; i < k - 1; i++) {
-    const flip = level > 1 && rng() < 0.5; // 「乙比甲矮」和「甲比乙高」是同一件事
-    facts.push(flip ? `${rank[i + 1]}比${rank[i]}${tr.lo}` : `${rank[i]}比${rank[i + 1]}${tr.hi}`);
-  }
-  if (level > 1) facts = shuffle(facts, rng);
-  const low = level > 1 && rng() < 0.5, target = low ? rank[k - 1] : rank[0], opts = shuffle(rank, rng);
+  const count = level === 3 ? 4 : 3, low = level > 1 && rng() < 0.5;
+  const colors = shuffle(["#F48FB1", "#81D4FA", "#FFD54F", "#B39DDB"], rng).slice(0, count);
+  const heights = colors.map((_, i) => 140 - i * (level === 1 ? 40 : 30));
+  const rank = colors.map((_, i) => i), opts = shuffle(rank, rng);
+  const target = low ? rank.at(-1) : rank[0];
   return {
-    say: `${facts.join("，")}。誰最${low ? tr.lo : tr.hi}？`, scene: "", text: true,
-    choices: opts.map(textBtn), answer: opts.indexOf(target), meta: { rank, low, trait: low ? tr.lo : tr.hi },
+    say: low ? "哪一朵花最矮？點點看。" : "哪一朵花最高？點點看。",
+    scene: `<div class="height-prompt" aria-hidden="true">${low ? "↓" : "↑"} 🌼 ?</div>`, pic: true, height: true,
+    choices: opts.map((id) => ({ html: flower(heights[id], colors[id]), value: id, label: `第 ${opts.indexOf(id) + 1} 朵花` })),
+    answer: opts.indexOf(target), meta: { rank, low, heights, trait: low ? "矮" : "高" },
   };
 }
 
@@ -321,15 +320,13 @@ function odd(level, rng) {
 }
 
 function machine(level, rng) {
-  const rules = level === 1 ? [["加 1", (x) => x + 1], ["加 2", (x) => x + 2]]
-    : level === 2 ? [["加 3", (x) => x + 3], ["加 4", (x) => x + 4], ["減 1", (x) => x - 1], ["減 2", (x) => x - 2]]
-    : [["變成 2 倍", (x) => x * 2], ["加 5", (x) => x + 5], ["減 3", (x) => x - 3], ["加 10", (x) => x + 10]];
-  const [name, f] = pick(rules, rng), lo = name.startsWith("減") ? 4 : 1;
-  const xs = shuffle([0, 1, 2, 3, 4, 5].map((i) => lo + i), rng).slice(0, 3), ans = f(xs[2]);
+  const step = level === 1 ? 1 : level === 2 ? pick([1, 2], rng) : pick([2, 5], rng);
+  const start = level === 1 ? rnd(rng, 0, 3) : rnd(rng, 1, 5);
+  const cells = Array.from({ length: 6 }, (_, i) => start + step * i), ans = cells.at(-1);
   return {
-    say: `數字機器會把數字變一變。找找看規律，${xs[2]} 會變成多少？`,
-    scene: `<div class="kmach">${xs.map((x, i) => `<div><span>${x}</span><b>機器</b><span>${i < 2 ? f(x) : "?"}</span></div>`).join("")}</div>`,
-    ...numChoices(ans, rng, 4, 0), meta: { ans, rule: name, xs },
+    say: step === 1 ? "小火車接著填，下一個數字是多少？" : `小火車每次加 ${step}，最後一節車廂填多少？`,
+    scene: `<div class="kid-train"><span class="train-engine" aria-hidden="true">🚂</span><div class="train-wagons">${cells.map((value, i) => `<span class="train-wagon${i === 5 ? " missing" : ""}">${i === 5 ? "?" : value}</span>`).join("")}</div></div>`,
+    ...numChoices(ans, rng, level === 1 ? 3 : 4, 0), meta: { ans, start, step, cells },
   };
 }
 
@@ -352,17 +349,17 @@ export const GROUPS = [
     { id: "shape", title: "認識形狀", sub: "圓形、三角形、正方形", gen: shape },
     { id: "length", title: "比長短", sub: "哪一枝鉛筆最長", gen: length },
     { id: "pattern", title: "找規律", sub: "接下來是哪一個", gen: pattern },
-    { id: "coins", title: "數錢幣", sub: "一共是幾元", gen: coins },
+    { id: "coins", title: "數錢幣", sub: "先數十元，再加五元和一元", gen: coins },
   ] },
   { title: "看時鐘", games: [
     { id: "clock", title: "現在幾點", sub: "看時鐘說出時間", gen: clock },
     { id: "clockpick", title: "找時鐘", sub: "哪一個時鐘才對", gen: clockpick },
   ] },
   { title: "動動腦", games: [
-    { id: "story", title: "小故事算一算", sub: "聽故事，想想看是加還是減", gen: story },
-    { id: "order", title: "誰最高", sub: "聽線索，排出順序", gen: order },
+    { id: "story", title: "看圖小故事", sub: "數一數圖案，算算合起來或剩多少", gen: story },
+    { id: "order", title: "誰最高", sub: "看花朵，找最高或最矮的", gen: order },
     { id: "odd", title: "哪個不一樣", sub: "找出不同的那一個", gen: odd },
-    { id: "machine", title: "數字機器", sub: "猜猜機器的規律", gen: machine },
+    { id: "machine", title: "數字小火車", sub: "看車廂裡的數字，接著填下一個", gen: machine },
   ] },
 ];
 // 綜合挑戰：每一題從不同的遊戲抽，同一輪（18 題）內不重複，避免一直做同一種題目太無聊
@@ -380,7 +377,7 @@ function mix(level, rng) {
 export const MIX = { id: "mix", title: "綜合挑戰", sub: "各種題目混在一起，每一題都不一樣", gen: mix };
 export const GAMES = [MIX, ...GROUPS.flatMap((g) => g.games)];
 export const findGame = (id) => GAMES.find((g) => g.id === id);
-export function makeQuestion(game, level, rng = Math.random) { return game.gen(level, rng); }
+export function makeQuestion(game, level, rng = Math.random, questionIndex) { return game.gen(level, rng, questionIndex); }
 
 // 學習紀錄用：把一題說成家長看得懂的一句話（題目本身太籠統時，補上實際的數字）
 export function describe(game, q) {
@@ -397,9 +394,9 @@ export function describe(game, q) {
     case "next": return m.step ? `${m.step} 個一數，答案 ${m.ans}` : q.say.startsWith("中間") ? `中間的數字：${m.ans}` : q.say.replace("？", "");
     case "clock": return `看時鐘：${m.time}`;
     case "clockpick": return `找時鐘：${m.time}`;
-    case "order": return `排順序：${m.rank.length} 個動物，誰最${m.trait}`;
+    case "order": return `比高矮：${m.rank.length} 朵花，找最${m.trait}的`;
     case "odd": return `找不一樣：${m.how}不同`;
-    case "machine": return `數字機器：${m.rule}`;
+    case "machine": return `數字小火車：${m.cells.slice(0, -1).join("、")}、□（每次加 ${m.step}）`;
     default: return q.say.replace("？", "");
   }
 }

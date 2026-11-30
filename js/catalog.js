@@ -1,4 +1,5 @@
 import { GAMES } from "./kids.js";
+import { SHEET_MODES } from "./sheet.js";
 import { LEVELS } from "./levels.js";
 import { units } from "./grade2.js";
 import { playGames } from "./playmath.js";
@@ -49,7 +50,8 @@ export const collections = [
     entry("#times-timed", "限時 60 秒", "在一分鐘內試試熟悉的乘法。", "進階挑戰", "做練習", "乘除")
   ] },
   { title: "練習單與題庫", entries: [
-    entry("#sheet", "數學練習單", "填數字、比大小、練加減，也可以列印。", "剛開始學、基礎練習、進階挑戰", "做練習、紙筆練習", "數感、加減、規律與推理"),
+    ...SHEET_MODES.map(mode => entry("#sheet-" + mode.id, "練習單・" + mode.title, mode.tip + "，題數加倍，可列印。",
+      "剛開始學、基礎練習、進階挑戰", "做練習、紙筆練習", mode.id === "mix" ? "綜合、數感、加減、規律與推理" : mode.id === "seq" ? "數感、規律與推理" : mode.id === "compare" ? "數感" : "加減")),
     entry("#drill", "算盤題庫", "拿實體算盤跟著題目撥，也可以列印。", "基礎練習、進階挑戰", "紙筆練習、做練習", "珠算、加減")
   ] },
   { title: "一起守城堡", entries: [

@@ -1,5 +1,5 @@
 // 練習單：混合題或單一題型連續練習；所有格子一次交卷。
-import { SHEET_LEVELS, SHEET_TYPES, makeSheetSections, sheetBlanks } from "./sheet.js";
+import { SHEET_LEVELS, SHEET_TYPES, SHEET_MODES, sheetProgressId, makeSheetSections, sheetBlanks } from "./sheet.js";
 import { donut } from "./kids.js";
 import { stars } from "./logic.js";
 import { logSession, loadProgress, saveStars } from "./storage.js";
@@ -7,7 +7,7 @@ import { logSession, loadProgress, saveStars } from "./storage.js";
 const $ = (id) => document.getElementById(id);
 const DONUT = ["#F48FB1", "#FFD54F", "#81D4FA", "#A5D6A7", "#B39DDB"];
 let level = 2, kind = "mix", sheet = null, blanks = [], checked = false, confirmBlank = false, t0 = 0;
-const progressId = (lv = level) => kind === "mix" ? `sheet.${lv}` : `sheet.${kind}.${lv}`;
+const progressId = (lv = level) => sheetProgressId(kind, lv);
 const kindName = () => kind === "mix" ? "混合題" : SHEET_TYPES.find((t) => t.id === kind).title;
 
 // n 對應 sheetBlanks 的順序，畫面與答案一律依區塊順序產生。
@@ -41,10 +41,12 @@ function panelBody(type, data) {
 }
 function render() {
   n = 0;
-  $("sheetGrid").innerHTML = sheet.map(({ kind: type, data }, i) => {
+  const panels = sheet.map(({ kind: type, data }, i) => {
     const index = SHEET_TYPES.findIndex((t) => t.id === type), { title, tip } = SHEET_TYPES[index];
     return `<section class="spanel p${index + 1}"><div class="shead"><h2>${title}</h2><span class="sbadge" aria-label="第 ${i + 1} 區">${String(i + 1).padStart(2, "0")}</span><p>${tip}</p></div><div class="sbody">${panelBody(type, data)}</div></section>`;
-  }).join("");
+  });
+  $("sheetGrid").innerHTML = [panels.slice(0, 6), panels.slice(6)].map((page, i) =>
+    `<div class="sheet-page"><div class="print-only print-head"><b>${$("sPrintTitle").textContent}・第 ${i + 1} / 2 頁</b><span>姓名：＿＿＿＿　日期：＿＿＿＿</span></div>${page.join("")}</div>`).join("");
   checked = false; confirmBlank = false; t0 = Date.now();
   $("sheetGrid").classList.remove("checked");
   $("sResult").hidden = true;
@@ -61,7 +63,7 @@ function renderLevels() {
   }).join("");
 }
 function renderKinds() {
-  $("sKinds").innerHTML = [{ id: "mix", title: "混合題" }, ...SHEET_TYPES].map((t) =>
+  $("sKinds").innerHTML = SHEET_MODES.map((t) =>
     `<button type="button" data-kind="${t.id}" aria-pressed="${kind === t.id}">${t.title}</button>`).join("");
 }
 function newSheet() {
@@ -69,17 +71,19 @@ function newSheet() {
   blanks = sheetBlanks(sheet);
   renderKinds();
   renderLevels();
-  $("sModeNote").textContent = kind === "mix" ? "六種題目各練一區，試試看你學會了多少。" : `這張都是「${kindName()}」，連續練六區，慢慢熟悉同一種題目。`;
+  $("sModeNote").textContent = (kind === "mix" ? "六種題目各練兩區。" : `這張十二區都是「${kindName()}」。`) + `共 ${blanks.length} 格，答對至少 ${Math.ceil(blanks.length * 0.9)} 格可拿三顆星。列印共兩頁。`;
   $("sPrintTitle").textContent = `數學練習單・${kindName()}・${SHEET_LEVELS[level - 1]}`;
   render();
 }
-export function renderSheet() { newSheet(); }
+export function renderSheet(requestedKind = "mix") {
+  kind = SHEET_MODES.some((t) => t.id === requestedKind) ? requestedKind : "mix";
+  newSheet();
+}
 
 $("sKinds").addEventListener("click", (ev) => {
   const b = ev.target.closest("button[data-kind]");
   if (!b || b.dataset.kind === kind) return;
-  kind = b.dataset.kind;
-  newSheet();
+  location.hash = `#sheet-${b.dataset.kind}`;
 });
 
 const fields = () => [...$("sheetGrid").querySelectorAll("[data-n]")].sort((a, b) => a.dataset.n - b.dataset.n);

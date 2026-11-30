@@ -1,6 +1,7 @@
+import { REWARD_ACTIVITIES, REWARD_COINS } from "./rewards.js";
 // 首頁的「今天的任務」和給家長看的「學習紀錄」頁。計算在 daily.js，存檔在 storage.js。
 import { pickTasks, taskDone, allDone, streak, summarizeDays, summarizeItems, recentWrong } from "./daily.js";
-import { activeProfile, clearLog, loadDaily, loadGrade, loadLog, loadProgress, loadTimes, saveDaily, today } from "./storage.js";
+import { activeProfile, clearLog, loadDaily, loadGrade, loadLog, loadProgress, loadTimes, saveDaily, today, loadRewards, recordRewardPayment } from "./storage.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -10,6 +11,7 @@ const weekday = (d) => WEEK[new Date(`${d}T00:00:00`).getDay()];
 
 /* ---------- 今天的任務（首頁） ---------- */
 export function renderDaily() {
+  renderRewards();
   const day = today(), daily = loadDaily(), log = loadLog();
   // 今天第一次打開時決定任務，之後整天不變；改了年級就重新排
   const grade = loadGrade();
@@ -31,6 +33,7 @@ export function renderDaily() {
 
 /* ---------- 學習紀錄（家長） ---------- */
 export function renderParent() {
+  renderRewards();
   const log = loadLog(), day = today();
   $("pWho").textContent = activeProfile();
   clearArmed = false;
@@ -79,3 +82,51 @@ $("pClear").onclick = () => {
   renderParent();
   $("pClearNote").textContent = "已經清除。";
 };
+
+/* ---------- 免登入；由大人核對後到英文網站手動加幣 ---------- */
+let paymentArmed = "";
+function renderRewards() {
+  const rows = loadRewards(), row = rows[today()], count = row?.activities.length || 0;
+  const pending = Object.entries(rows).filter(([, r]) => r.earnedAt && !r.paidAt).sort(([a], [b]) => a.localeCompare(b));
+  const paid = Object.entries(rows).filter(([, r]) => r.paidAt).sort(([a], [b]) => b.localeCompare(a)).slice(0, 7);
+  const html = `<h2>🪙 今天的金幣任務</h2>
+    <p class="reward-stamps" aria-label="完成 ${Math.min(count, REWARD_ACTIVITIES)} / ${REWARD_ACTIVITIES} 種活動">${Array.from({ length: REWARD_ACTIVITIES }, (_, i) => `<span class="${i < count ? "earned" : ""}" aria-hidden="true">${i < count ? "★" : "☆"}</span>`).join("")}</p>
+    <p>${row?.earnedAt ? (row.paidAt ? "今天的 100 金幣已由大人補發。明天再來！" : "集滿了！可以請大人補發 100 金幣。") : `完成 ${count} / ${REWARD_ACTIVITIES} 種活動，集滿可請大人補發 ${REWARD_COINS} 金幣。`}</p>
+    <p class="tip">挑戰三種活動，集滿三格。簡單題不計，每天最多 100 金幣。</p>
+    ${count ? `<ul>${row.activities.map(a => `<li>${esc(a.label)}</li>`).join("")}</ul>` : ""}
+    <details><summary>大人補發紀錄${pending.length ? `（待補發 ${pending.length} 筆）` : ""}</summary>
+    <p class="tip">每種至少 10 題，第一次答對率達 90%。幼兒數學和練習單須選普通或挑戰；珠算可做五的好朋友加法／減法／混合、十的好朋友；乘法可做普通或挑戰應用題。</p>
+    <p class="tip">重玩、換難度不重複集星；各種練習單合計一種。每人每天最多 100 金幣，不追補更新前的紀錄。</p>
+      <p>先到英文網站，確認是這位孩子，再手動加 100 金幣。加好後回這裡標記，每筆分開處理。</p>
+      <p><a class="btn" href="https://kawaii-english-adventure-trial.pages.dev" target="_blank" rel="noopener">開啟英文學習網站 ↗</a></p>
+      <p class="tip">這裡只記錄補發資格，不會自動把金幣加入英文錢包。資料留在目前平板／瀏覽器，清除網站資料會遺失。</p>
+      ${pending.map(([d, r]) => `<div class="reward-payment"><b>${esc(d)}・${REWARD_COINS} 金幣</b><ul>${r.activities.map(a => `<li>${esc(a.label)}</li>`).join("")}</ul><button class="btn" type="button" data-reward-paid="${d}">大人：已補發這筆 100 金幣</button></div>`).join("") || '<p class="tip">目前沒有待補發獎勵。</p>'}
+      ${paid.length ? `<p class="tip">最近已補發：${paid.map(([d]) => esc(d)).join("、")}</p>` : ""}
+      <p class="tip" role="status" data-reward-status></p>
+    </details>`;
+  for (const id of ["homeRewards", "parentRewards"]) $(id).innerHTML = html;
+  paymentArmed = "";
+}
+for (const id of ["homeRewards", "parentRewards"]) {
+  $(id).addEventListener("click", ev => {
+    const button = ev.target.closest("[data-reward-paid]");
+    if (!button) return;
+    const day = button.dataset.rewardPaid, scope = $(id);
+    if (loadRewards()[day]?.paidAt) { renderRewards(); return; }
+    if (paymentArmed !== day) {
+      paymentArmed = day;
+      for (const other of scope.querySelectorAll("[data-reward-paid]")) other.textContent = "大人：已補發這筆 100 金幣";
+      button.textContent = "確認已加到英文錢包？再按一次";
+      scope.querySelector("[data-reward-status]").textContent = "只有大人已在英文網站加好金幣，才按第二次。";
+      return;
+    }
+    if (!recordRewardPayment(day)) {
+      scope.querySelector("[data-reward-status]").textContent = "沒有儲存成功，請重新整理確認；請勿再次加幣。";
+      return;
+    }
+    renderRewards();
+    const details = $(id).querySelector("details");
+    details.open = true;
+    $(id).querySelector("[data-reward-status]").textContent = "已記錄補發。這個按鈕不會再加一次金幣。";
+  });
+}
