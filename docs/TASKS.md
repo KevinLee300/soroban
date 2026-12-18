@@ -125,3 +125,7 @@
 
 ## 2026-12-18｜湊十好朋友
 - ✅ Codex 完成（[PR #33](https://github.com/KevinLee300/soroban/pull/33)，`codex/apple-make-ten`）在幼兒數學加入拖拉蘋果的進位加法小課，含 9＋6、8＋6、7＋6 與獨立練習。
+
+## 一起守城堡・雙人孵龍
+- ✅ Codex 完成（`codex/castle-hatchlings`）雙人選元素、合作答題孵龍、六種龍息與圖鑑，保留經典模式。
+- ✅ Codex 完成（[PR #34](https://github.com/KevinLee300/soroban/pull/34)）延伸至第 12 關，增添怪物能力、場景、合招與戰鬥特效。

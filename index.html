@@ -172,12 +172,21 @@
       </div>
     </div>
     <div class="board tboard">
+      <div class="hatch-mode">
+        <label><input type="checkbox" id="dHatch" checked> 雙人孵龍</label>
+        <span id="dFound"></span>
+      </div>
+      <div id="dBook">
+        <p class="tip">每關各選一顆蛋，兩人各答對一題就孵出小龍！再各答對一題就升級，最高三級。取消勾選可玩經典版。</p>
+        <div id="dNest"></div>
+      </div>
       <h2>一起選合招</h2>
       <p class="tip">你答對，點亮一顆星。隊友也答對，兩顆星就會一起出招！星星會等你。</p>
       <div id="dSkills" role="group" aria-label="選擇雙人合招"></div>
       <h2>從哪一關開始</h2>
       <div class="dstages" id="dStages" role="group" aria-label="選關卡"></div>
       <p class="tip" id="dBest"></p>
+      <p class="tip" id="dTip" hidden></p>
       <div class="ctrls"><button class="btn primary big" id="dStart">開始守城堡</button><button class="btn" id="dSound2" aria-pressed="true">聲音：開</button></div>
       <p class="tip">遊戲中每一半都有「轉向」按鈕，可以把畫面轉成自己看得順的方向。中間有「暫停」和「結束」。</p>
     </div>
@@ -201,7 +210,7 @@
       </div>
       <div class="dmid">
         <canvas id="dField" aria-label="戰場"></canvas>
-        <div id="dTeam" role="status"></div>
+        <div class="battle-info"><div id="dTeam" role="status"></div><div id="dBoss" hidden></div></div>
         <div class="dmidbtns"><button class="btn small" id="dPause">暫停</button><button class="btn small" id="dSound" aria-pressed="true">聲音：開</button><button class="btn small" id="dExit">結束</button></div>
       </div>
       <div class="dpane" id="dPane1">

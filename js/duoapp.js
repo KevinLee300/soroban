@@ -3,7 +3,9 @@
 //   直放：上面、下面是答題區（上面倒過來），中間是戰場。
 // 戰場規則在 battle.js，題目在 duo.js。
 import { TYPES, typeOf } from "./duo.js";
-import { BATTLE_PACE, CASTLE_HP, STAGES, TEAM_SKILLS, WEAPONS, castlePos, choose, correct, createBattle, nextStage, step, takeEvents } from "./battle.js";
+import { drawRealm, drawBurst, drawVortex } from "./castlefx.js";
+import { dragonArt, eggArt, elements } from "./dragonart.js";
+import { DRAGONS, fieldSpeed, dragonKey, setEgg, BATTLE_PACE, CASTLE_HP, STAGES, TEAM_SKILLS, WEAPONS, castlePos, choose, correct, createBattle, nextStage, step, takeEvents } from "./battle.js";
 import { activeProfile, loadDuo, loadGrade, loadProfiles, logSessionAs, saveDuo } from "./storage.js";
 import { play, setSoundOn, soundOn, startMusic, stopMusic, unlock } from "./sfx.js";
 
@@ -42,6 +44,11 @@ const G = { on: false, b: null, raf: 0, last: 0, timers: [], players: [], fx: []
 const EYES = (y = 44, dx = 14, cx = 60) => `<ellipse cx="${cx - dx}" cy="${y}" rx="6" ry="7.5" fill="#fff"/><ellipse cx="${cx + dx}" cy="${y}" rx="6" ry="7.5" fill="#fff"/><circle cx="${cx - dx + 1}" cy="${y + 1.5}" r="3.6" fill="#2B1B17"/><circle cx="${cx + dx + 1}" cy="${y + 1.5}" r="3.6" fill="#2B1B17"/><circle cx="${cx - dx + 2.4}" cy="${y}" r="1.2" fill="#fff"/><circle cx="${cx + dx + 2.4}" cy="${y}" r="1.2" fill="#fff"/>`;
 const MOUTH = (y = 60, cx = 60) => `<path d="M${cx - 8} ${y}q8 7 16 0" fill="none" stroke="#2B1B17" stroke-width="3" stroke-linecap="round"/>`;
 const ART = {
+  puffer: `<g stroke="#215977" stroke-width="3" stroke-linejoin="round"><path d="M36 49Q4 19 12 61L6 72Q21 82 36 64M84 49Q116 19 108 61L114 72Q99 82 84 64" fill="#FFBC42"/><path d="M32 31L26 16L44 22L56 6L68 21L86 12L85 35" fill="#5ED7DA"/><ellipse cx="60" cy="55" rx="39" ry="36" fill="#38C6CF"/></g><ellipse cx="60" cy="69" rx="32" ry="20" fill="#FFF8CD"/><path d="M36 34L39 30M46 30L49 27" stroke="white" stroke-width="5" stroke-linecap="round"/>${EYES(50,16)}<ellipse cx="60" cy="65" rx="8" ry="6" fill="#612E47" stroke="#FF9363" stroke-width="4"/>`,
+  owl: `<g stroke="#393165" stroke-width="3.2" stroke-linejoin="round"><path d="M39 55L4 29L14 58L8 56L35 81M81 55L116 29L106 58L112 56L85 81" fill="#8B77E4"/><path d="M25 13L48 25H72L95 13L90 39Q108 89 60 92Q12 89 30 39Z" fill="#6B55C1"/><path d="M55 21L68 5L65 18L75 16L58 36L61 22Z" fill="#FFE044"/></g><path d="M60 43C28 15 9 70 60 78C111 70 92 15 60 43" fill="#E4EAFF"/>${EYES(51,15)}<path d="M51 59L60 71L69 59Z" fill="#FFBD32" stroke="#553054" stroke-width="2"/>`,
+  ember: `<path d="M54 92Q9 88 23 37L38 51Q30 25 62 5Q58 29 79 37L87 22Q121 91 65 93Z" fill="#FF633B" stroke="#8A2C39" stroke-width="3.5" stroke-linejoin="round"/><path d="M60 89Q24 86 38 60L47 65Q45 49 64 33Q63 53 82 54Q100 84 60 89" fill="#FFDA52"/>${EYES(63,13)}${MOUTH(75)}`,
+  moon: `<g stroke="#382456" stroke-width="3" stroke-linejoin="round"><path d="M30 37L6 26L19 56L8 51L34 79M90 37L114 26L101 56L112 51L86 79" fill="#9A7DFE"/><circle cx="60" cy="56" r="37" fill="#443263" stroke="#FFDF68" stroke-width="5"/><path d="M36 29L31 6L49 18L60 3L71 18L89 6L84 29Z" fill="#FFD85A"/><path d="M55 19L60 12L65 19L60 26Z" fill="#DE4C98" stroke-width="1.6"/></g><path d="M29 57Q54 99 92 53Q83 105 40 83Z" fill="#BB9BFF"/>${EYES(51,16)}<path d="M48 62Q60 80 72 62Z" fill="#FF96BC"/>`,
+
   slime: `<path d="M18 86c-6 0-8-6-5-11C20 58 30 22 60 22s40 36 47 53c3 5 1 11-5 11z" fill="#7BD389" stroke="#3E9B52" stroke-width="3"/><ellipse cx="40" cy="38" rx="9" ry="5" fill="#fff" opacity=".55" transform="rotate(-25 40 38)"/>${EYES(52)}${MOUTH(68)}`,
   bat: `<path d="M44 46C30 28 12 30 4 44c8-2 12 4 10 10 6-5 13-2 14 4 4-6 12-6 16-2z" fill="#7E57C2" stroke="#4527A0" stroke-width="2.5"/><path d="M76 46c14-18 32-16 40-2-8-2-12 4-10 10-6-5-13-2-14 4-4-6-12-6-16-2z" fill="#7E57C2" stroke="#4527A0" stroke-width="2.5"/><circle cx="60" cy="52" r="28" fill="#9575CD" stroke="#4527A0" stroke-width="3"/>${EYES(48, 11)}<path d="M52 64q8 6 16 0" fill="none" stroke="#2B1B17" stroke-width="3" stroke-linecap="round"/>`,
   ghost: `<path d="M26 90V50c0-22 15-34 34-34s34 12 34 34v40l-8-7-9 7-9-7-8 7-8-7-9 7-9-7z" fill="#F5F7FF" stroke="#9FA8DA" stroke-width="3" stroke-linejoin="round"/>${EYES(48, 12)}<ellipse cx="60" cy="66" rx="6" ry="7" fill="#2B1B17"/>`,
@@ -55,6 +62,27 @@ const svgOf = (id) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 
 const IMG = {};
 for (const id of Object.keys(ART)) { if (typeof Image !== "undefined") { IMG[id] = new Image(); IMG[id].src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgOf(id))}`; } }
 
+const dragonImages = {};
+for (const key of Object.keys(DRAGONS)) {
+  if (typeof Image === "undefined") break;
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(dragonArt(key));
+  dragonImages[key] = img;
+}
+
+function renderBook() {
+  const { dragons } = loadDuo(), ids = Object.keys(DRAGONS);
+  $("dBook").hidden = !$("dHatch").checked;
+  $("dFound").textContent = $("dBook").hidden ? "經典版" : `圖鑑 ${ids.filter(id => dragons.includes(id)).length} / ${ids.length}`;
+  $("dNest").innerHTML = ids.map(key => {
+    const d = DRAGONS[key], found = dragons.includes(key);
+    return `<div style="--hue:${d.color}" class="${found ? "found" : ""}">
+      ${dragonArt(key)}<b>${found ? "✓ " : ""}${d.name}</b>
+      <span>${[...key].map(id => elements[id].name).join(" ＋ ")}</span>
+      <small>${d.desc}</small></div>`;
+  }).join("");
+}
+
 /* ---------- 設定頁 ---------- */
 function gradeOf(name) {
   // 依那位家人的年級挑預設題目：國小 → 九九乘法，幼兒園 → 10 以內加法
@@ -65,6 +93,7 @@ function gradeOf(name) {
   return g;
 }
 function renderSetup() {
+  renderBook();
   const names = loadProfiles(), { best } = loadDuo();
   setup.forEach((s, i) => {
     if (!names.includes(s.name)) s.name = names[Math.min(i, names.length - 1)];
@@ -77,6 +106,9 @@ function renderSetup() {
   $("dSkills").innerHTML = Object.entries(TEAM_SKILLS).map(([id, s]) => `<button data-skill="${id}" aria-pressed="${id === teamSkill}"><span class="sigil" aria-hidden="true">${s.icon}</span><b>${s.name}</b><small>${s.desc}</small></button>`).join("");
   if (startStage > open) startStage = 0;
   $("dStages").innerHTML = STAGES.map((st, i) => `<button data-v="${i}" aria-pressed="${startStage === i}" ${i > open ? "disabled" : ""}><span class="dmon">${svgOf(st.monster)}</span><b>第 ${i + 1} 關</b><small>${i > open ? "還沒打開" : st.name}</small></button>`).join("");
+  const info = STAGES[startStage];
+  $("dTip").textContent = info.hint ? info.name + " · " + info.hint + " 各答對一題點亮砲塔。" : "";
+  $("dTip").hidden = !info.hint;
   $("dBest").textContent = best >= STAGES.length ? `${STAGES.length} 關都守住了！可以從任何一關開始。` : `已開放到第 ${open + 1} 關（共 ${STAGES.length} 關）。`;
 }
 export function renderDuo() { bind(); stopGame(false); renderSetup(); }
@@ -108,6 +140,7 @@ function layout() {
     for (const m of G.b.monsters) m.y *= k;
     for (const t of G.b.turrets) t.y = aspect / 2;
     for (const f of G.fx) for (const key of ["y", "y1", "y2"]) if (f[key] !== undefined) f[key] *= k;
+    for (const f of G.fx) if (f.hits) for (const hit of f.hits) hit.y *= k;
     G.b.aspect = aspect;
     speedFix();
   }
@@ -126,15 +159,15 @@ function start() {
     name: s.name, type: typeOf(s.type), firstTry: 0, wrong: 0, misses: [], wait: 0, q: null,
     color: COLORS[i], rot: 0, autoRot: true, pickT: 0,
   }));
+  G.hatch = $("dHatch").checked;
   G.fx = []; G.timers = []; G.t0 = Date.now(); G.on = true;
   $("duoPlay").hidden = false;
+  $("dPause").disabled = false;
   $("dPause").textContent = "暫停";
   document.body.classList.add("duo-on");
   G.players.forEach((p, i) => { q$(i, ".pname").textContent = p.name; pane(i).style.setProperty("--pc", p.color); });
   layout();
   G.b = createBattle({ aspect: G.S / G.L, stage: startStage, skill: teamSkill });
-  renderTeam();
-  speedFix();
   try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* 不支援就算了 */ }
   try { navigator.wakeLock?.request("screen").then((l) => { G.lock = l; }).catch(() => {}); } catch { /* 不支援就算了 */ }
   stageIntro();
@@ -143,14 +176,58 @@ function start() {
   G.raf = requestAnimationFrame(loop);
 }
 // 模擬是用比例 0.75 的戰場調平衡的；戰場比較長的時候怪物走快一點，走到城堡的時間一樣
-function speedFix() { G.b.speedK = Math.max(1, G.b.aspect / 0.75); }
+function speedFix() { G.b.speedK = fieldSpeed(G.b); }
 
 function stageIntro() {
+  speedFix();
+  renderTeam();
+  if (!G.hatch) return countdown();
+  // 兩個人坐在不同方向，各自選蛋時暫停戰場，不用搶時間。
+  G.phase = "eggs";
+  G.pair = [null, null];
+  $("dPause").disabled = true;
+  for (const k of [0, 1]) {
+    showMsg(k, `<div class="egg-pick">
+      <b>第 ${G.b.stage + 1} 關 · ${STAGES[G.b.stage].name}</b>
+      <div>${Object.entries(elements).map(([id, el]) =>
+        `<button data-egg="${id}" aria-pressed="false" style="--hue:${el.color}">${eggArt(id)}<b>${el.name}</b><small></small></button>`
+      ).join("")}</div>
+      <span role="status">${STAGES[G.b.stage].hint || "各選一顆蛋，看看會孵出誰！"}</span></div>`);
+  }
+}
+
+function pickEgg(k, id) {
+  if (!G.on || G.phase !== "eggs" || !elements[id]) return;
+  G.pair[k] = id;
+  play("ice");
+  if (G.pair.every(Boolean)) {
+    setEgg(G.b, ...G.pair);
+    countdown();
+    return;
+  }
+  // 保留原按鈕，另一位同時按下時不會因重畫而漏掉。
+  const found = loadDuo().dragons;
+  for (const btn of pane(k).querySelectorAll("[data-egg]")) btn.setAttribute("aria-pressed", String(btn.dataset.egg === id));
+  q$(k, ".egg-pick span").textContent = "等隊友選蛋，還可以改選喔！";
+  q$(1 - k, ".egg-pick span").textContent = `隊友選了${elements[id].name}，換你選！`;
+  for (const btn of pane(1 - k).querySelectorAll("[data-egg]")) {
+    const key = dragonKey(id, btn.dataset.egg);
+    btn.querySelector("small").innerHTML = dragonArt(key) + (found.includes(key) ? "✓ " : "") + DRAGONS[key].name;
+  }
+}
+
+function countdown() {
   const st = STAGES[G.b.stage];
   G.phase = "intro";
   play("stage");
-  for (const k of [0, 1]) { renderSide(k); showMsg(k, `<span class="mmon">${svgOf(st.monster)}</span><b>第 ${G.b.stage + 1} 關</b><span>${st.name}</span>`); }
-  later(() => { G.phase = "play"; for (const k of [0, 1]) { hideMsg(k); if (!G.players[k].q) nextQ(k); } }, 2200);
+  const key = G.b.egg?.key;
+  for (const k of [0, 1]) {
+    renderSide(k);
+    showMsg(k, key ? `<span class="mmon">${dragonArt(key)}</span><b>${DRAGONS[key].name}</b><span>${DRAGONS[key].desc} · 各答對一題孵化！</span>`
+      : `<span class="mmon">${svgOf(st.monster)}</span><b>第 ${G.b.stage + 1} 關</b><span>${st.name}</span>`);
+  }
+  renderTeam();
+  later(() => { $("dPause").disabled = false; G.phase = "play"; for (const k of [0, 1]) { hideMsg(k); if (!G.players[k].q) nextQ(k); } }, 2200);
 }
 
 /* ---------- 每一格畫面 ---------- */
@@ -214,13 +291,19 @@ function renderTeam() {
   else if (blue) status = "等橘方集星";
   else if (b.shield) status = "保護中";
   else if (b.casts) status = `已合招 ${b.casts} 次`;
-  $("dTeam").innerHTML = `<span aria-hidden="true">${orange ? "★" : "☆"}${blue ? "★" : "☆"}</span> ${s.name} · ${status}`;
+  let dragon = "";
+  if (b.egg) {
+    const { key, level, answers } = b.egg;
+    const progress = level === 3 ? "滿級" : answers.map((n, i) => `<i class="charge${i}">${n > level ? "●" : "○"}</i>`).join("");
+    dragon = `<div class="hatch-status">${DRAGONS[key].name} · ${level ? level + " 級" : "孵化"} ${progress}</div>`;
+  }
+  $("dTeam").innerHTML = `<span aria-hidden="true">${orange ? "★" : "☆"}${blue ? "★" : "☆"}</span> ${s.name} · ${status}${dragon}`;
 }
 
 function renderSide(k) {
   const p = G.players[k], t = G.b.turrets[k];
   renderHearts(k);
-  q$(k, ".pstat").textContent = `第 ${G.b.stage + 1} 關`;
+  q$(k, ".pstat").textContent = t.charged ? `第 ${G.b.stage + 1} 關` : "⚡答對充能";
   q$(k, ".gear").innerHTML = Object.entries(t.weapons).map(([w, lv]) => `<span class="chip" title="${WEAPONS[w].name}">${icon(w)}${dots(lv)}</span>`).join("")
     + (t.atk ? `<span class="chip" title="攻擊力">${icon("atk")}${dots(t.atk)}</span>` : "") + (t.spd ? `<span class="chip" title="攻擊速度">${icon("spd")}${dots(t.spd)}</span>` : "");
   const offer = p.wait > 0 ? null : t.offer;
@@ -292,7 +375,22 @@ function tickSide(k, dt) {
 /* ---------- 特效 ---------- */
 function handleEvents(events) {
   for (const e of events) {
-    if (e.type === "team") {
+    if (["pop", "dash", "spark", "portal", "power"].includes(e.type)) {
+      G.fx.push({ ...e, life: e.type === "portal" ? 1.2 : 0.55, age: 0 });
+      if (e.type === "portal") play("portal");
+      if (e.type === "pop") play("ice");
+    } else if (e.type === "hatch") {
+      if (e.level === 1) {
+        const d = loadDuo();
+        if (!d.dragons.includes(e.key)) { d.dragons.push(e.key); saveDuo(d); }
+      }
+      G.fx.push({ ...e, life: 1.4, age: 0 });
+      play("offer");
+    } else if (e.type === "breath" || e.type === "heal") {
+      G.fx.push({ ...e, life: e.type === "heal" ? 1.2 : 0.65, age: 0 });
+      if (e.type === "heal") { for (const k of [0, 1]) renderHearts(k); }
+      else play(DRAGONS[e.key].sound);
+    } else if (e.type === "team") {
       G.fx.push({ type: e.skill, ...castlePos(G.b), life: 0.8, age: 0, emblem: true });
       play(e.skill); renderTeam();
     }
@@ -318,7 +416,39 @@ function flash(k, text) {
 
 /* ---------- 畫戰場 ---------- */
 const FX_COLOR = { arrow: "#6D4C41", laser: "#E53935", wave: "#7E57C2", bolt: "#FFD600", ice: "#4FC3F7", special: "#FF4081" };
-const TEAM_COLOR = { meteor: "#AE400F", frost: "#08649C", ward: "#187660" };
+const TEAM_COLOR = { vortex: "#6535BA", meteor: "#AE400F", frost: "#08649C", ward: "#187660" };
+function drawBreath(ctx, f, x, y, u, progress) {
+  const color = DRAGONS[f.key].color;
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = "round";
+  for (const [i, hit] of f.hits.entries()) {
+    const [tx, ty] = toScreen(hit.x, hit.y);
+    if (!i || !["FT", "IT"].includes(f.key)) {
+      const path = new Path2D();
+      path.moveTo(x, y);
+      if (f.key === "TT") {
+        for (let n = 1; n < 6; n++) {
+          const off = n % 2 ? 0.08 : -0.08;
+          path.lineTo(x + (tx-x)*n/6 + (ty-y)*off, y + (ty-y)*n/6 - (tx-x)*off);
+        }
+        path.lineTo(tx, ty);
+        x = tx; y = ty;
+      } else path.quadraticCurveTo((x + tx)/2 + u*0.06, (y + ty)/2 - u*0.05, tx, ty);
+      ctx.strokeStyle = color; ctx.lineWidth = u * (f.key === "FF" ? 0.038 : 0.021); ctx.stroke(path);
+      ctx.strokeStyle = "#fffbe3"; ctx.lineWidth *= 0.36; ctx.stroke(path);
+    }
+    const r = u * (0.02 + progress * (f.key === "FT" && !i ? 0.19 : 0.06));
+    ctx.beginPath(); ctx.arc(tx, ty, r, 0, 2*Math.PI);
+    ctx.strokeStyle = color; ctx.lineWidth = u * 0.009; ctx.stroke();
+    for (let j = 0; j < 6; j++) {
+      const angle = j * Math.PI / 3 + progress;
+      ctx.fillStyle = j % 2 ? "#fff" : color;
+      ctx.beginPath(); ctx.arc(tx + r*Math.cos(angle), ty + r*Math.sin(angle), u * 0.009, 0, 7); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function draw(dt) {
   const cv = $("dField"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height, b = G.b, u = G.L * G.dpr;
   ctx.clearRect(0, 0, W, H);
@@ -331,6 +461,8 @@ function draw(dt) {
   }
   ctx.fillStyle = "rgba(255,255,255,.35)";
   for (let i = 0; i < 18; i++) { const [x, y] = toScreen(((i * 0.37) % 1), ((i * 0.53) % 1) * b.aspect); ctx.beginPath(); ctx.arc(x, y, u * 0.012, 0, 7); ctx.fill(); }
+  const realm = STAGES[b.stage].monster;
+  if (STAGES[b.stage].charge) drawRealm(ctx, realm, W, H, reducedMotion.matches ? 0 : b.t);
   // 城堡
   const c = castlePos(b), [cx, cy] = toScreen(c.x, c.y), cs = u * 0.09;
   const ouch = G.fx.some((f) => f.type === "ouch");
@@ -356,18 +488,25 @@ function draw(dt) {
   // 砲塔
   for (const t of b.turrets) {
     const [x, y] = toScreen(t.x, t.y), r = u * 0.045 + Object.keys(t.weapons).length * u * 0.004;
-    ctx.fillStyle = COLORS[t.p]; ctx.strokeStyle = "#fff"; ctx.lineWidth = r * 0.18;
+    ctx.fillStyle = t.charged ? COLORS[t.p] : "#656779"; ctx.strokeStyle = "#fff"; ctx.lineWidth = r * 0.18;
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#fff"; ctx.font = `700 ${r * 0.9}px Fredoka, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     const lv = Object.values(t.weapons).reduce((s, v) => s + v, 0) + t.atk + t.spd;
-    ctx.fillText(String(lv), x, y + r * 0.05);
+    ctx.fillText(t.charged ? String(lv) : "ϟ", x, y + r * 0.05);
   }
   // 怪物
   for (const m of b.monsters) {
-    const [x, y] = toScreen(m.x, m.y), s = u * (m.boss ? 0.2 : 0.095), bob = reducedMotion.matches ? 0 : Math.sin(m.wob) * s * 0.06;
+    const [x, y] = toScreen(m.x, m.y), s = u * (m.boss ? 0.2 : m.small ? 0.064 : 0.095), bob = reducedMotion.matches ? 0 : Math.sin(m.wob) * s * 0.06;
     const img = IMG[m.kind];
     if (m.slow > 0) { ctx.fillStyle = "rgba(129,212,250,.55)"; ctx.beginPath(); ctx.arc(x, y, s * 0.6, 0, 7); ctx.fill(); }
     if (img && img.complete) ctx.drawImage(img, x - s / 2, y - s * 0.42 + bob, s, s * 0.83);
+    if (m.bubble || m.charge > 0) {
+      const radius = s * (m.bubble ? 0.54 : 0.5 + m.charge * 0.25);
+      ctx.beginPath(); ctx.arc(x,y,radius,0,7);
+      ctx.fillStyle = m.bubble ? "rgba(155,244,255,.24)" : "rgba(255,213,40,.25)"; ctx.fill();
+      ctx.lineWidth = u * 0.007; ctx.strokeStyle = m.bubble ? "#F0FFFE" : "#FFBA00"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x,y,radius*0.82,3.6,4.35); ctx.stroke();
+    }
     if (m.frozen > 0) {
       ctx.fillStyle = "#D9FAFF"; ctx.strokeStyle = TEAM_COLOR.frost; ctx.lineWidth = u * 0.005;
       ctx.font = `bold ${s * 0.8}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -378,17 +517,44 @@ function draw(dt) {
       ctx.fillStyle = m.boss ? "#E53935" : "#43A047"; ctx.fillRect(x - s * 0.4, y - s * 0.55, s * 0.8 * Math.max(0, m.hp / m.max), s * 0.08);
     }
   }
+  // 小龍在城堡上空，蓄滿兩人的答題能量就長大。
+  const egg = b.egg;
+  // 直放時兩座砲塔在上下方，小龍改在右側，避開砲塔等級。
+  const dx = G.land ? cx : cx + Math.min(W * 0.29, u * 0.235);
+  const dy = cy - (G.land ? Math.min(H * 0.25, u * 0.23) : 0) + (reducedMotion.matches ? 0 : Math.sin(b.t * 3) * u * 0.01);
+  if (egg?.level) {
+    const img = dragonImages[egg.key], size = u * (0.119 + egg.level * 0.019);
+    if (img.naturalWidth) ctx.drawImage(img, dx-size/2, dy-size*0.43, size, size*0.86);
+  }
   // 特效
   for (const f of G.fx) {
     f.age += dt;
     const a = Math.max(0, 1 - f.age / f.life);
     const progress = reducedMotion.matches ? 1 : 1 - a;
     ctx.globalAlpha = a;
-    if (f.emblem || f.type === "block") {
+    if (["pop","spark","portal","dash","power"].includes(f.type)) {
+      const [x,y] = toScreen(f.x, f.y);
+      drawBurst(ctx, f.type, x, y, u, progress, COLORS[f.p]);
+    } else if (f.type === "breath") {
+      drawBreath(ctx, f, dx, dy, u, progress);
+    } else if (f.type === "hatch" || f.type === "heal") {
+      const healing = f.type === "heal";
+      const y = healing ? cy + u * (G.land ? 0.11 : 0.22)
+        : Math.max(65 * G.dpr, (G.land ? dy : cy - u * 0.155) - u * (0.085 + progress * 0.04));
+      const title = healing ? "♥ +1" : DRAGONS[f.key].name + (f.level === 1 ? " 出生！" : " 升到 " + f.level + " 級！");
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, a * 2.5);
+      ctx.font = `bold ${Math.max(G.dpr * 16, u * 0.05)}px sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 5 * G.dpr;
+      ctx.strokeStyle = "#fff"; ctx.strokeText(title, cx, y);
+      ctx.fillStyle = healing ? "#c52b59" : "#462770"; ctx.fillText(title, cx, y);
+      ctx.restore();
+    } else if (f.emblem || f.type === "block") {
       const block = f.type === "block", skill = block ? "ward" : f.type;
       const [x, y] = toScreen(f.x, f.y), r = u * (0.15 + progress * 0.13);
       ctx.strokeStyle = TEAM_COLOR[skill]; ctx.lineWidth = u * 0.01;
       ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
+      if (skill === "vortex") drawVortex(ctx, x, y, u, progress);
       if (f.emblem) {
         // 兩座砲塔的光在城堡會合，再展開各自的星紋。
         for (const t of b.turrets) {
@@ -406,8 +572,9 @@ function draw(dt) {
       ctx.font = `bold ${Math.max(15 * G.dpr, u * 0.06)}px sans-serif`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 4 * G.dpr;
       const label = block ? "擋住了！" : TEAM_SKILLS[skill].name;
-      ctx.strokeStyle = "#FFF"; ctx.strokeText(label, x, y - u * 0.15);
-      ctx.fillStyle = TEAM_COLOR[skill]; ctx.fillText(label, x, y - u * 0.15);
+      ctx.strokeStyle = "#FFF"; const labelY = egg?.level ? y + (G.land ? u * 0.11 : 0) : y - u * 0.15;
+      ctx.strokeText(label, x, labelY);
+      ctx.fillStyle = TEAM_COLOR[skill]; ctx.fillText(label, x, labelY);
     } else if (f.type === "meteor") {
       const [x, y] = toScreen(f.x, f.y);
       const flight = Math.max(0, 1 - progress * 2);
@@ -421,7 +588,7 @@ function draw(dt) {
     } else if (f.type === "puff" || f.type === "hit") {
       const [x, y] = toScreen(f.x, f.y);
       const r = u * (f.boss ? 0.12 : f.type === "puff" ? 0.05 : 0.024) * (0.6 + progress);
-      ctx.strokeStyle = f.weapon === "special" ? COLORS[f.by] : FX_COLOR[f.weapon] ?? TEAM_COLOR[f.weapon] ?? "#FFF59D";
+      ctx.strokeStyle = f.weapon === "special" ? COLORS[f.by] : DRAGONS[f.weapon]?.color ?? FX_COLOR[f.weapon] ?? TEAM_COLOR[f.weapon] ?? "#FFF59D";
       ctx.lineWidth = u * (f.boss ? 0.012 : 0.005);
       ctx.beginPath();
       if (f.boss) ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -458,6 +625,17 @@ function draw(dt) {
     ctx.globalAlpha = 1;
   }
   G.fx = G.fx.filter((f) => f.age < f.life);
+  // 只在整數比例改變時更新血條，避免每格重建畫面。
+  const boss = b.monsters.find(m => m.boss);
+  const percent = boss ? Math.ceil(boss.hp / boss.max * 100) : null;
+  if (G.bossHP !== percent) {
+    G.bossHP = percent;
+    $("dBoss").hidden = !boss;
+    if (boss) {
+      $("dBoss").style.setProperty("--hp", percent + "%");
+      $("dBoss").textContent = "魔王 " + percent + "%";
+    }
+  }
 }
 
 /* ---------- 結束 ---------- */
@@ -496,6 +674,8 @@ function bind() {
     $(`dName${i}`).onchange = (ev) => { setup[i].name = ev.target.value; setup[i].type = ""; renderSetup(); };
     $(`dType${i}`).addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) { setup[i].type = b.dataset.v; renderSetup(); } });
     pane(i).addEventListener("click", (ev) => {
+      const egg = ev.target.closest("[data-egg]");
+      if (egg) return pickEgg(i, egg.dataset.egg);
       const c = ev.target.closest(".choices button");
       if (c) return answer(i, +c.dataset.i);
       const card = ev.target.closest("[data-card]");
@@ -507,6 +687,7 @@ function bind() {
     });
   }
   $("dStages").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b && !b.disabled) { startStage = +b.dataset.v; renderSetup(); } });
+  $("dHatch").onchange = renderBook;
   $("dStart").onclick = start;
   $("dSkills").addEventListener("click", (ev) => {
     const button = ev.target.closest("[data-skill]");

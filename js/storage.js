@@ -117,10 +117,10 @@ export function saveGrade(grade) {
 // 一起守城堡打到第幾關（整台裝置共用，不分家人）
 const DUO = "soroban.duo.v1";
 export function loadDuo() {
-  try { const d = JSON.parse(localStorage.getItem(DUO)) || {}; return { best: d.best || 0 }; } catch { return { best: 0 }; }
+  try { const d = JSON.parse(localStorage.getItem(DUO)) || {}; return { best: d.best || 0, dragons: Array.isArray(d.dragons) ? d.dragons : [] }; } catch { return { best: 0, dragons: [] }; }
 }
 export function saveDuo(d) {
-  try { localStorage.setItem(DUO, JSON.stringify({ best: d.best || 0 })); } catch { /* Storage may be unavailable. */ }
+  try { localStorage.setItem(DUO, JSON.stringify({ best: d.best || 0, dragons: d.dragons ?? loadDuo().dragons })); } catch { /* Storage may be unavailable. */ }
 }
 // 把成績記到指定家人的學習紀錄（兩個人一起玩時，各記各的）
 export function logSessionAs(name, entry) {
