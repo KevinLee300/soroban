@@ -124,4 +124,4 @@
 
 
 ## 2026-12-18｜湊十好朋友
-- ✅ Codex 完成（待 PR 合併，`codex/apple-make-ten`）在幼兒數學加入拖拉蘋果的進位加法小課，含 9＋6、8＋6、7＋6 與獨立練習。
+- ✅ Codex 完成（[PR #33](https://github.com/KevinLee300/soroban/pull/33)，`codex/apple-make-ten`）在幼兒數學加入拖拉蘋果的進位加法小課，含 9＋6、8＋6、7＋6 與獨立練習。
