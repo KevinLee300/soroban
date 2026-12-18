@@ -979,3 +979,54 @@ button.flower-cell { background: var(--t4); }
 .reward-board summary { cursor:pointer; font-weight:700; padding:12px 0; }
 .reward-payment { border-top:1px solid var(--line); padding:16px 0; }
 .reward-payment .btn { white-space:normal; text-align:left; }
+
+/* 湊十好朋友 */
+.ten { width:min(100%,900px); margin:auto; --orchard:#157254; }
+.ten-head, .ten-foot, .ten-nav, .ten-actions { display:flex; align-items:center; gap:10px; }
+.ten-head { justify-content:space-between; margin:10px 0 16px; }
+.ten-nav { gap:6px; display:grid; grid-template-columns:repeat(6,1fr); margin-bottom:14px; }
+.ten-nav button { padding:8px 2px; min-height:44px; border-radius:12px; background:var(--panel); border:1.5px solid var(--line); font:600 18px var(--f-num); }
+.ten-nav button[aria-pressed=true] { background:var(--orchard); color:white; border-color:var(--orchard); }
+.ten-board { background:var(--panel); border:1px solid var(--line); border-radius:22px; overflow:hidden; text-align:center; }
+.ten-sum { padding:14px 0 8px; background:#fff7e5; color:#533423; }
+.ten-sum small { font-size:15px; }
+.ten-sum strong, .ten-lesson strong { display:block; font:600 clamp(28px,5vw,44px)/1.25 var(--f-num); }
+.ten-field { display:grid; grid-template-columns:5fr 1.25fr 3fr; align-items:center; gap:10px; padding:10px 4% 26px; color:#59381b;
+  background:radial-gradient(ellipse 70% 40% at 84% 119%,#badf9d 95%,transparent 96%),radial-gradient(ellipse 80% 45% at 14% 115%,#d3eab2 97%,transparent 98%),#fff7e5; }
+.ten-field b { display:block; font:600 24px/1.6 var(--f-display); margin-bottom:6px; }
+.ten-right b { color:var(--orchard); }
+.ten-box,.ten-pile { display:grid; grid-template-columns:repeat(5,1fr); gap:5px; border:4px solid #bc753d; border-radius:16px; padding:6px; background:#e6aa65; box-shadow:0 5px #9f602e; }
+.ten-pile { grid-template-columns:repeat(3,1fr); border-color:transparent; background:none; box-shadow:none; }
+.ten-box span, .ten-pile>* { display:grid; place-items:center; aspect-ratio:1; min-width:0; border:0; padding:0; background:transparent; }
+.ten-box span { background:#ffefcd; border-radius:22%; }
+.ten-box .ten-empty { background:white; border:2px dashed #ae6735; }
+.ten-box.target,.ten-box.full { outline:4px solid var(--orchard); outline-offset:2px; }
+.ten-fruit { display:block; width:100%; pointer-events:none; }
+.ten-pile button { cursor:grab; touch-action:none; user-select:none; -webkit-touch-callout:none; border-radius:40%; }
+.ten-pile button.moving { cursor:grabbing; position:relative; z-index:1; filter:drop-shadow(0 6px 4px #53342355); }
+.ten-direction { font:600 32px var(--f-display); color:var(--orchard); }
+.ten-direction:has(span) { font-size:clamp(14px,2vw,20px); }
+.ten-direction span { display:block; font:bold 46px/1 sans-serif; }
+.ten-lesson { display:grid; gap:4px; padding:18px 6px 14px; font-size:clamp(16px,2.4vw,21px); }
+.ten-lesson b { font:500 clamp(20px,3vw,28px)/1.4 var(--f-display); }
+.ten-lesson strong { color:var(--plus); font-size:clamp(17px,4.6vw,34px); }
+.ten-actions,.ten-foot { justify-content:center; flex-wrap:wrap; }
+.ten-actions:not(:empty) { padding:0 8px 18px; }
+.ten-actions .btn { min-width:72px; font:600 24px var(--f-num); }
+.ten-actions .primary { background:var(--orchard); color:white; }
+.ten-foot { margin-top:14px; }
+@media (max-width:620px) {
+  .ten-nav { grid-template-columns:repeat(3,1fr); }
+  .ten-field { grid-template-columns:1fr 54px 1fr; gap:4px; padding:4px 3% 18px; }
+  .ten-box,.ten-pile { width:min(100%,138px); margin:auto; grid-template-columns:repeat(2,1fr); padding:4px; gap:3px; }
+  .ten-field b { font-size:20px; }
+  .ten-lesson { padding:12px 8px; }
+  .ten-lesson strong { font-size:clamp(16px,5.3vw,26px); }
+  .ten-head .btn { font-size:15px; padding:7px 9px; }
+  .ten-head { margin:6px 0 10px; }
+  .ten-sum { padding:8px 0 2px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ten-new { animation:ten-land .24s ease-out; }
+  @keyframes ten-land { from { transform:scale(.7); } 70% { transform:scale(1.09); } }
+}

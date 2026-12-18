@@ -1,6 +1,8 @@
+import { renderTen } from "./maketen.js";
 import { saveStars, loadProgress } from "./storage.js";
 
 export const playGames = [
+  { id: "ten", title: "湊十好朋友", sub: "搬一搬蘋果，先湊成 10，再算一共有幾顆。", topic: "加減、數感", method: "跟著學、動手玩" },
   { id: "market", title: "硬幣小市集", sub: "把硬幣放上托盤，湊出點心的價錢。", topic: "錢幣、加減" },
   { id: "mirror", title: "鏡子拼花", sub: "照著左邊的花圃，在鏡子的另一邊種花。", topic: "圖形與測量、規律與推理" }
 ];
@@ -12,6 +14,7 @@ const beds = [["10","00"], ["01","10"], ["11","01","10"], ["10","01","11","10"]]
 
 export function renderPlay(game) {
   const host = document.getElementById("view-play");
+  if (game.id === "ten") return renderTen(host);
   const market = game.id === "market";
   const rounds = market ? stalls : beds;
   let stage = 0;
