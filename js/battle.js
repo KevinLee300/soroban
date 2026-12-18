@@ -45,6 +45,68 @@ export const TEAM_SKILLS = {
   ward: { name: "守護星盾", icon: "⬡", desc: "擋住下一次撞擊，魔王也擋得住！" },
 };
 
+// 火、冰、雷兩兩組合。只用本關的答題數，避免沿用上關保留的合招星星。
+export const DRAGONS = {
+  FF: { name: "熔岩龍", desc: "重擊最近一隻", color: "#fb6b43", sound: "meteor" },
+  II: { name: "雪花龍", desc: "冰封三隻怪", color: "#43ccea", sound: "ice" },
+  TT: { name: "閃電龍", desc: "電擊五隻怪", color: "#ffc534", sound: "bolt" },
+  FI: { name: "彩虹龍", desc: "攻擊並補一顆心", color: "#ed7fb8", sound: "ward" },
+  FT: { name: "烈日龍", desc: "炸開一群怪", color: "#ff9635", sound: "wave" },
+  IT: { name: "星雲龍", desc: "全場打擊減速", color: "#b291fa", sound: "frost" },
+};
+export const dragonKey = (a, b) => [a, b].sort().join("");
+
+export function setEgg(b, a, c) {
+  const key = dragonKey(a, c);
+  if (b.state !== "play" || b.egg || !/^[FIT]$/.test(a) || !/^[FIT]$/.test(c)) return false;
+  b.egg = { key, answers: [0, 0], level: 0, cd: 0, healed: false };
+  return true;
+}
+
+function feedDragon(b, p) {
+  const egg = b.egg;
+  if (!egg) return;
+  egg.answers[p]++;
+  const level = Math.min(3, ...egg.answers);
+  if (level === egg.level) return;
+  egg.level = level;
+  egg.cd = 0;
+  b.events.push({ type: "hatch", key: egg.key, level });
+}
+
+function breathe(b, dt) {
+  const egg = b.egg;
+  if (!egg?.level) return;
+  egg.cd = Math.max(0, egg.cd - dt);
+  if (egg.cd || !b.monsters.length) return;
+  const targets = byDanger(b).filter(m => m.y >= 0 && m.y <= b.aspect);
+  if (!targets.length) return;
+  const { key, level } = egg, first = targets[0];
+  const power = (2 + b.stage) * (1 + (level - 1) * 0.3);
+  let hits = [first], scale = 1;
+  switch (key) {
+    case "FF": scale = 2.5; break;
+    case "II": hits = targets.slice(0, 3); scale = 0.6; break;
+    case "TT": hits = targets.slice(0, 5); break;
+    case "FI":
+      // 一關至多補一次，滿血時把治療留到受傷後。
+      if (!egg.healed && b.castle < CASTLE_HP) {
+        b.castle++; egg.healed = true;
+        b.events.push({ type: "heal" });
+      }
+      break;
+    case "FT": hits = targets.filter(m => dist(m, first) <= 0.21); scale = 1.5; break;
+    case "IT": hits = targets; scale = 0.5; break;
+  }
+  egg.cd = 4;
+  b.events.push({ type: "breath", key, hits: hits.map(({x, y}) => ({x, y})) });
+  for (const m of hits) {
+    if (key === "II") m.frozen = Math.max(m.frozen || 0, 1.4);
+    if (key === "IT") m.slow = Math.max(m.slow, 2);
+    damage(b, m, power * scale, null, key);
+  }
+}
+
 // 這座砲塔現在的能力（給畫面顯示，也給模擬用）
 export const dmgMult = (t) => 1 + 0.4 * t.atk;
 export const rateMult = (t) => 1 + 0.25 * t.spd;
@@ -60,7 +122,7 @@ export function createBattle({ aspect = 1, stage = 0, rng = Math.random, skill =
   return {
     aspect, rng, stage, t: 0, castle: CASTLE_HP, monsters: [], nextId: 1, spawned: 0, spawnT: 1, bossOut: false,
     state: "play", // play 進行中、clear 這關打完、win 全部打完、lose 城堡被打倒
-    turrets, skill, stars: [false, false], shield: false, casts: 0,
+    turrets, skill, egg: null, stars: [false, false], shield: false, casts: 0,
     events: [],
   };
 }
@@ -165,6 +227,7 @@ export function step(b, dt) {
     b.spawnT = s.every * group * (0.7 + b.rng() * 0.6);
   } else if (b.spawned >= s.count && !b.bossOut && b.spawnT <= 0) { spawn(b, true); b.bossOut = true; }
   castTogether(b);
+  breathe(b, dt);
   // 怪物往城堡走（被冰凍的走一半速度）
   for (const m of b.monsters) {
     if (m.hp <= 0) continue;
@@ -231,6 +294,7 @@ export function correct(b, p) {
   if (b.state !== "play") return b;
   const t = b.turrets[p];
   t.correct++;
+  feedDragon(b, p);
   const m = byDanger(b, p)[0];
   if (m) { b.events.push({ type: "special", p, x1: t.x, y1: t.y, x2: m.x, y2: m.y }); damage(b, m, SPECIAL_DMG * dmgMult(t), p, "special"); }
   b.stars[p] = true;
@@ -260,6 +324,7 @@ export function choose(b, p, cardId) {
 
 // 進下一關：怪物清空、城堡補 3 顆心，砲塔保留
 export function nextStage(b) {
+  b.egg = null;
   b.stage++; b.spawned = 0; b.spawnT = 1.5; b.bossOut = false; b.monsters = []; b.state = "play";
   b.castle = Math.min(CASTLE_HP, b.castle + 3);
   return b;

@@ -45,10 +45,11 @@ test("星盾擋一次魔王撞擊；盾還在就先存星，下一拍再補盾",
 });
 
 // 模擬一整場：兩個孩子各隔幾秒答對一題（0 = 不答），升級卡隨便選
-function play(gapA, gapB, seed, stage = 0) {
+function play(gapA, gapB, seed, stage = 0, dragon = null) {
   const rng = seeded(seed), b = B.createBattle({ aspect: 0.75, stage, rng });
   let ta = gapA, tb = gapB;
   for (let i = 0; i < 400000; i++) {
+    if (dragon && !b.egg) B.setEgg(b, ...dragon);
     B.step(b, 0.05 * B.BATTLE_PACE); B.takeEvents(b);
     if (gapA && (ta -= 0.05) <= 0) { B.correct(b, 0); ta += gapA; }
     if (gapB && (tb -= 0.05) <= 0) { B.correct(b, 1); tb += gapB; }
@@ -153,4 +154,75 @@ test("砲塔先守自己那一半；進下一關城堡補血、砲塔保留", ()
   b.castle = 5; b.turrets[0].weapons.wave = 2; b.state = "clear";
   B.nextStage(b);
   assert.equal(b.stage, 1); assert.equal(b.castle, 8); assert.equal(b.turrets[0].weapons.wave, 2); assert.equal(b.monsters.length, 0);
+});
+
+
+test("孵龍看兩人的本關答題數，不會搶走星星，也不能單人代答", () => {
+  const b = B.createBattle({skill:"ward"});
+  assert.equal(B.setEgg(b, "X", "I"), false);
+  assert.equal(B.setEgg(b, "I", "F"), true);
+  assert.equal(B.setEgg(b, "T", "T"), false);
+  for (let n=0;n<5;n++) B.correct(b, 0);
+  assert.equal(b.egg.level, 0);
+  for (let n=0;n<4;n++) B.correct(b, 1);
+  assert.equal(b.shield, true);
+  assert.equal(b.egg.level, 3);
+  assert.deepEqual(B.takeEvents(b).filter(e=>e.type==="hatch").map(e=>e.level), [1,2,3]);
+  B.nextStage(b);
+  assert.equal(b.egg, null);
+  B.setEgg(b, "T", "T");
+  assert.deepEqual(b.egg.answers,[0,0]);
+  assert.equal(b.egg.level,0);
+});
+
+test("六種配對不分先後，龍息會等怪物進場、各有效果且有冷卻", () => {
+  for (const key of ["FF","II","TT","FI","FT","IT"]) {
+    const b = B.createBattle();
+    b.spawnT = 999;
+    for (const t of b.turrets) t.weapons = {};
+    B.setEgg(b, key[1], key[0]);
+    assert.equal(b.egg.key, key);
+    B.correct(b, 0); B.correct(b, 1);
+    b.stars.fill(false);
+    b.castle = 7;
+    B.step(b,0.1);
+    assert.equal(B.takeEvents(b).some(e=>e.type==="breath"),false);
+    b.monsters = [0.6,0.65,0.7,0.85,0.9,0.95].map((x,i)=>monster(i,x));
+    B.step(b,0.01);
+    const hits = B.takeEvents(b).filter(e=>e.weapon===key);
+    assert.equal(hits.length, { FF:1, II:3, TT:5, FI:1, FT:3, IT:6 }[key]);
+    if (key==="FF") assert.equal(b.monsters[0].hp,35);
+    if (key==="II") assert.ok(b.monsters[0].frozen>1);
+    if (key==="IT") assert.ok(b.monsters.every(m=>m.slow>1));
+    B.step(b,0.1);
+    assert.equal(B.takeEvents(b).some(e=>e.type==="breath"),false);
+    b.egg.cd = 0;
+    B.step(b,0.1);
+    assert.equal(b.castle,key==="FI" ? 8 : 7);
+  }
+});
+
+test("彩虹龍滿血保留治療，敗北不會復活", () => {
+  const b = B.createBattle();
+  B.setEgg(b,"F","I"); B.correct(b,0); B.correct(b,1);
+  b.monsters = [monster(1,0.7)];
+  B.step(b,0.05);
+  assert.equal(b.egg.healed,false);
+  b.castle=1;
+  b.monsters = [monster(2,0.5)];
+  B.step(b,0.05);
+  assert.equal(b.state,"lose");
+  B.correct(b,0);
+  assert.equal(b.castle,0);
+});
+
+test("六種小龍都能陪兩人守完八關，只靠一人答題孵不出龍", () => {
+  for (const [i,key] of Object.keys(B.DRAGONS).entries()) {
+    const team = play(9,6,i+1,0,key);
+    assert.equal(team.state, "win", key);
+    assert.equal(team.egg.key, key);
+    const solo = play(0,5,i+1,0,key);
+    assert.equal(solo.egg.level, 0);
+    assert.equal(solo.state, play(0,5,i+1).state);
+  }
 });

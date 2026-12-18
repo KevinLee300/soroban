@@ -3,7 +3,8 @@
 //   直放：上面、下面是答題區（上面倒過來），中間是戰場。
 // 戰場規則在 battle.js，題目在 duo.js。
 import { TYPES, typeOf } from "./duo.js";
-import { BATTLE_PACE, CASTLE_HP, STAGES, TEAM_SKILLS, WEAPONS, castlePos, choose, correct, createBattle, nextStage, step, takeEvents } from "./battle.js";
+import { dragonArt, eggArt, elements } from "./dragonart.js";
+import { DRAGONS, dragonKey, setEgg, BATTLE_PACE, CASTLE_HP, STAGES, TEAM_SKILLS, WEAPONS, castlePos, choose, correct, createBattle, nextStage, step, takeEvents } from "./battle.js";
 import { activeProfile, loadDuo, loadGrade, loadProfiles, logSessionAs, saveDuo } from "./storage.js";
 import { play, setSoundOn, soundOn, startMusic, stopMusic, unlock } from "./sfx.js";
 
@@ -55,6 +56,27 @@ const svgOf = (id) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 
 const IMG = {};
 for (const id of Object.keys(ART)) { if (typeof Image !== "undefined") { IMG[id] = new Image(); IMG[id].src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgOf(id))}`; } }
 
+const dragonImages = {};
+for (const key of Object.keys(DRAGONS)) {
+  if (typeof Image === "undefined") break;
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(dragonArt(key));
+  dragonImages[key] = img;
+}
+
+function renderBook() {
+  const { dragons } = loadDuo(), ids = Object.keys(DRAGONS);
+  $("dBook").hidden = !$("dHatch").checked;
+  $("dFound").textContent = $("dBook").hidden ? "經典版" : `圖鑑 ${ids.filter(id => dragons.includes(id)).length} / ${ids.length}`;
+  $("dNest").innerHTML = ids.map(key => {
+    const d = DRAGONS[key], found = dragons.includes(key);
+    return `<div style="--hue:${d.color}" class="${found ? "found" : ""}">
+      ${dragonArt(key)}<b>${found ? "✓ " : ""}${d.name}</b>
+      <span>${[...key].map(id => elements[id].name).join(" ＋ ")}</span>
+      <small>${d.desc}</small></div>`;
+  }).join("");
+}
+
 /* ---------- 設定頁 ---------- */
 function gradeOf(name) {
   // 依那位家人的年級挑預設題目：國小 → 九九乘法，幼兒園 → 10 以內加法
@@ -65,6 +87,7 @@ function gradeOf(name) {
   return g;
 }
 function renderSetup() {
+  renderBook();
   const names = loadProfiles(), { best } = loadDuo();
   setup.forEach((s, i) => {
     if (!names.includes(s.name)) s.name = names[Math.min(i, names.length - 1)];
@@ -108,6 +131,7 @@ function layout() {
     for (const m of G.b.monsters) m.y *= k;
     for (const t of G.b.turrets) t.y = aspect / 2;
     for (const f of G.fx) for (const key of ["y", "y1", "y2"]) if (f[key] !== undefined) f[key] *= k;
+    for (const f of G.fx) if (f.hits) for (const hit of f.hits) hit.y *= k;
     G.b.aspect = aspect;
     speedFix();
   }
@@ -126,8 +150,10 @@ function start() {
     name: s.name, type: typeOf(s.type), firstTry: 0, wrong: 0, misses: [], wait: 0, q: null,
     color: COLORS[i], rot: 0, autoRot: true, pickT: 0,
   }));
+  G.hatch = $("dHatch").checked;
   G.fx = []; G.timers = []; G.t0 = Date.now(); G.on = true;
   $("duoPlay").hidden = false;
+  $("dPause").disabled = false;
   $("dPause").textContent = "暫停";
   document.body.classList.add("duo-on");
   G.players.forEach((p, i) => { q$(i, ".pname").textContent = p.name; pane(i).style.setProperty("--pc", p.color); });
@@ -146,11 +172,54 @@ function start() {
 function speedFix() { G.b.speedK = Math.max(1, G.b.aspect / 0.75); }
 
 function stageIntro() {
+  renderTeam();
+  if (!G.hatch) return countdown();
+  // 兩個人坐在不同方向，各自選蛋時暫停戰場，不用搶時間。
+  G.phase = "eggs";
+  G.pair = [null, null];
+  $("dPause").disabled = true;
+  for (const k of [0, 1]) {
+    showMsg(k, `<div class="egg-pick">
+      <b>第 ${G.b.stage + 1} 關 · 選一顆蛋</b>
+      <div>${Object.entries(elements).map(([id, el]) =>
+        `<button data-egg="${id}" aria-pressed="false" style="--hue:${el.color}">${eggArt(id)}<b>${el.name}</b><small></small></button>`
+      ).join("")}</div>
+      <span role="status">一起選，看看會孵出誰！</span></div>`);
+  }
+}
+
+function pickEgg(k, id) {
+  if (!G.on || G.phase !== "eggs" || !elements[id]) return;
+  G.pair[k] = id;
+  play("ice");
+  if (G.pair.every(Boolean)) {
+    setEgg(G.b, ...G.pair);
+    countdown();
+    return;
+  }
+  // 保留原按鈕，另一位同時按下時不會因重畫而漏掉。
+  const found = loadDuo().dragons;
+  for (const btn of pane(k).querySelectorAll("[data-egg]")) btn.setAttribute("aria-pressed", String(btn.dataset.egg === id));
+  q$(k, ".egg-pick span").textContent = "等隊友選蛋，還可以改選喔！";
+  q$(1 - k, ".egg-pick span").textContent = `隊友選了${elements[id].name}，換你選！`;
+  for (const btn of pane(1 - k).querySelectorAll("[data-egg]")) {
+    const key = dragonKey(id, btn.dataset.egg);
+    btn.querySelector("small").innerHTML = dragonArt(key) + (found.includes(key) ? "✓ " : "") + DRAGONS[key].name;
+  }
+}
+
+function countdown() {
   const st = STAGES[G.b.stage];
   G.phase = "intro";
   play("stage");
-  for (const k of [0, 1]) { renderSide(k); showMsg(k, `<span class="mmon">${svgOf(st.monster)}</span><b>第 ${G.b.stage + 1} 關</b><span>${st.name}</span>`); }
-  later(() => { G.phase = "play"; for (const k of [0, 1]) { hideMsg(k); if (!G.players[k].q) nextQ(k); } }, 2200);
+  const key = G.b.egg?.key;
+  for (const k of [0, 1]) {
+    renderSide(k);
+    showMsg(k, key ? `<span class="mmon">${dragonArt(key)}</span><b>${DRAGONS[key].name}</b><span>${DRAGONS[key].desc} · 各答對一題孵化！</span>`
+      : `<span class="mmon">${svgOf(st.monster)}</span><b>第 ${G.b.stage + 1} 關</b><span>${st.name}</span>`);
+  }
+  renderTeam();
+  later(() => { $("dPause").disabled = false; G.phase = "play"; for (const k of [0, 1]) { hideMsg(k); if (!G.players[k].q) nextQ(k); } }, 2200);
 }
 
 /* ---------- 每一格畫面 ---------- */
@@ -214,7 +283,13 @@ function renderTeam() {
   else if (blue) status = "等橘方集星";
   else if (b.shield) status = "保護中";
   else if (b.casts) status = `已合招 ${b.casts} 次`;
-  $("dTeam").innerHTML = `<span aria-hidden="true">${orange ? "★" : "☆"}${blue ? "★" : "☆"}</span> ${s.name} · ${status}`;
+  let dragon = "";
+  if (b.egg) {
+    const { key, level, answers } = b.egg;
+    const progress = level === 3 ? "滿級" : answers.map((n, i) => `<i class="charge${i}">${n > level ? "●" : "○"}</i>`).join("");
+    dragon = `<div class="hatch-status">${DRAGONS[key].name} · ${level ? level + " 級" : "孵化"} ${progress}</div>`;
+  }
+  $("dTeam").innerHTML = `<span aria-hidden="true">${orange ? "★" : "☆"}${blue ? "★" : "☆"}</span> ${s.name} · ${status}${dragon}`;
 }
 
 function renderSide(k) {
@@ -292,7 +367,18 @@ function tickSide(k, dt) {
 /* ---------- 特效 ---------- */
 function handleEvents(events) {
   for (const e of events) {
-    if (e.type === "team") {
+    if (e.type === "hatch") {
+      if (e.level === 1) {
+        const d = loadDuo();
+        if (!d.dragons.includes(e.key)) { d.dragons.push(e.key); saveDuo(d); }
+      }
+      G.fx.push({ ...e, life: 1.4, age: 0 });
+      play("offer");
+    } else if (e.type === "breath" || e.type === "heal") {
+      G.fx.push({ ...e, life: e.type === "heal" ? 1.2 : 0.65, age: 0 });
+      if (e.type === "heal") { for (const k of [0, 1]) renderHearts(k); }
+      else play(DRAGONS[e.key].sound);
+    } else if (e.type === "team") {
       G.fx.push({ type: e.skill, ...castlePos(G.b), life: 0.8, age: 0, emblem: true });
       play(e.skill); renderTeam();
     }
@@ -319,6 +405,38 @@ function flash(k, text) {
 /* ---------- 畫戰場 ---------- */
 const FX_COLOR = { arrow: "#6D4C41", laser: "#E53935", wave: "#7E57C2", bolt: "#FFD600", ice: "#4FC3F7", special: "#FF4081" };
 const TEAM_COLOR = { meteor: "#AE400F", frost: "#08649C", ward: "#187660" };
+function drawBreath(ctx, f, x, y, u, progress) {
+  const color = DRAGONS[f.key].color;
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = "round";
+  for (const [i, hit] of f.hits.entries()) {
+    const [tx, ty] = toScreen(hit.x, hit.y);
+    if (!i || !["FT", "IT"].includes(f.key)) {
+      const path = new Path2D();
+      path.moveTo(x, y);
+      if (f.key === "TT") {
+        for (let n = 1; n < 6; n++) {
+          const off = n % 2 ? 0.08 : -0.08;
+          path.lineTo(x + (tx-x)*n/6 + (ty-y)*off, y + (ty-y)*n/6 - (tx-x)*off);
+        }
+        path.lineTo(tx, ty);
+        x = tx; y = ty;
+      } else path.quadraticCurveTo((x + tx)/2 + u*0.06, (y + ty)/2 - u*0.05, tx, ty);
+      ctx.strokeStyle = color; ctx.lineWidth = u * (f.key === "FF" ? 0.038 : 0.021); ctx.stroke(path);
+      ctx.strokeStyle = "#fffbe3"; ctx.lineWidth *= 0.36; ctx.stroke(path);
+    }
+    const r = u * (0.02 + progress * (f.key === "FT" && !i ? 0.19 : 0.06));
+    ctx.beginPath(); ctx.arc(tx, ty, r, 0, 2*Math.PI);
+    ctx.strokeStyle = color; ctx.lineWidth = u * 0.009; ctx.stroke();
+    for (let j = 0; j < 6; j++) {
+      const angle = j * Math.PI / 3 + progress;
+      ctx.fillStyle = j % 2 ? "#fff" : color;
+      ctx.beginPath(); ctx.arc(tx + r*Math.cos(angle), ty + r*Math.sin(angle), u * 0.009, 0, 7); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function draw(dt) {
   const cv = $("dField"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height, b = G.b, u = G.L * G.dpr;
   ctx.clearRect(0, 0, W, H);
@@ -378,13 +496,36 @@ function draw(dt) {
       ctx.fillStyle = m.boss ? "#E53935" : "#43A047"; ctx.fillRect(x - s * 0.4, y - s * 0.55, s * 0.8 * Math.max(0, m.hp / m.max), s * 0.08);
     }
   }
+  // 小龍在城堡上空，蓄滿兩人的答題能量就長大。
+  const egg = b.egg;
+  // 直放時兩座砲塔在上下方，小龍改在右側，避開砲塔等級。
+  const dx = G.land ? cx : cx + Math.min(W * 0.29, u * 0.235);
+  const dy = cy - (G.land ? Math.min(H * 0.25, u * 0.23) : 0) + (reducedMotion.matches ? 0 : Math.sin(b.t * 3) * u * 0.01);
+  if (egg?.level) {
+    const img = dragonImages[egg.key], size = u * (0.119 + egg.level * 0.019);
+    if (img.naturalWidth) ctx.drawImage(img, dx-size/2, dy-size*0.43, size, size*0.86);
+  }
   // 特效
   for (const f of G.fx) {
     f.age += dt;
     const a = Math.max(0, 1 - f.age / f.life);
     const progress = reducedMotion.matches ? 1 : 1 - a;
     ctx.globalAlpha = a;
-    if (f.emblem || f.type === "block") {
+    if (f.type === "breath") {
+      drawBreath(ctx, f, dx, dy, u, progress);
+    } else if (f.type === "hatch" || f.type === "heal") {
+      const healing = f.type === "heal";
+      const y = healing ? cy + u * (G.land ? 0.11 : 0.22)
+        : Math.max(65 * G.dpr, (G.land ? dy : cy - u * 0.155) - u * (0.085 + progress * 0.04));
+      const title = healing ? "♥ +1" : DRAGONS[f.key].name + (f.level === 1 ? " 出生！" : " 升到 " + f.level + " 級！");
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, a * 2.5);
+      ctx.font = `bold ${Math.max(G.dpr * 16, u * 0.05)}px sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 5 * G.dpr;
+      ctx.strokeStyle = "#fff"; ctx.strokeText(title, cx, y);
+      ctx.fillStyle = healing ? "#c52b59" : "#462770"; ctx.fillText(title, cx, y);
+      ctx.restore();
+    } else if (f.emblem || f.type === "block") {
       const block = f.type === "block", skill = block ? "ward" : f.type;
       const [x, y] = toScreen(f.x, f.y), r = u * (0.15 + progress * 0.13);
       ctx.strokeStyle = TEAM_COLOR[skill]; ctx.lineWidth = u * 0.01;
@@ -406,8 +547,9 @@ function draw(dt) {
       ctx.font = `bold ${Math.max(15 * G.dpr, u * 0.06)}px sans-serif`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 4 * G.dpr;
       const label = block ? "擋住了！" : TEAM_SKILLS[skill].name;
-      ctx.strokeStyle = "#FFF"; ctx.strokeText(label, x, y - u * 0.15);
-      ctx.fillStyle = TEAM_COLOR[skill]; ctx.fillText(label, x, y - u * 0.15);
+      ctx.strokeStyle = "#FFF"; const labelY = egg?.level ? y + (G.land ? u * 0.11 : 0) : y - u * 0.15;
+      ctx.strokeText(label, x, labelY);
+      ctx.fillStyle = TEAM_COLOR[skill]; ctx.fillText(label, x, labelY);
     } else if (f.type === "meteor") {
       const [x, y] = toScreen(f.x, f.y);
       const flight = Math.max(0, 1 - progress * 2);
@@ -421,7 +563,7 @@ function draw(dt) {
     } else if (f.type === "puff" || f.type === "hit") {
       const [x, y] = toScreen(f.x, f.y);
       const r = u * (f.boss ? 0.12 : f.type === "puff" ? 0.05 : 0.024) * (0.6 + progress);
-      ctx.strokeStyle = f.weapon === "special" ? COLORS[f.by] : FX_COLOR[f.weapon] ?? TEAM_COLOR[f.weapon] ?? "#FFF59D";
+      ctx.strokeStyle = f.weapon === "special" ? COLORS[f.by] : DRAGONS[f.weapon]?.color ?? FX_COLOR[f.weapon] ?? TEAM_COLOR[f.weapon] ?? "#FFF59D";
       ctx.lineWidth = u * (f.boss ? 0.012 : 0.005);
       ctx.beginPath();
       if (f.boss) ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -496,6 +638,8 @@ function bind() {
     $(`dName${i}`).onchange = (ev) => { setup[i].name = ev.target.value; setup[i].type = ""; renderSetup(); };
     $(`dType${i}`).addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) { setup[i].type = b.dataset.v; renderSetup(); } });
     pane(i).addEventListener("click", (ev) => {
+      const egg = ev.target.closest("[data-egg]");
+      if (egg) return pickEgg(i, egg.dataset.egg);
       const c = ev.target.closest(".choices button");
       if (c) return answer(i, +c.dataset.i);
       const card = ev.target.closest("[data-card]");
@@ -507,6 +651,7 @@ function bind() {
     });
   }
   $("dStages").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b && !b.disabled) { startStage = +b.dataset.v; renderSetup(); } });
+  $("dHatch").onchange = renderBook;
   $("dStart").onclick = start;
   $("dSkills").addEventListener("click", (ev) => {
     const button = ev.target.closest("[data-skill]");

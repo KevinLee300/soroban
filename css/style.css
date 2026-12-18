@@ -610,7 +610,7 @@ body.duo-on { overflow: hidden; }
 .dmid { position: relative; min-width: 0; min-height: 0; }
 #dField { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .dmidbtns { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); display: flex; gap: 6px; }
-.duoplay.land .dmidbtns { bottom: auto; top: 50%; flex-direction: column; transform: translate(-50%, 60px); }
+@media (max-width:620px) { .duoplay.land .dmidbtns .btn { padding-inline:5px; font-size:12px; } }
 .dmidbtns .btn { opacity: .85; white-space: nowrap; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .card, .flash.go { animation: none; } .flash.go { opacity: 1; } }
 
@@ -1029,4 +1029,47 @@ button.flower-cell { background: var(--t4); }
 @media (prefers-reduced-motion:no-preference) {
   .ten-new { animation:ten-land .24s ease-out; }
   @keyframes ten-land { from { transform:scale(.7); } 70% { transform:scale(1.09); } }
+}
+
+/* 一起守城堡：雙人孵龍 */
+.hatch-mode, .hatch-mode label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:700; }
+.hatch-mode { justify-content:space-between; margin-top:4px; }
+.hatch-mode label { font-size:21px; min-height:44px; cursor:pointer; }
+#dHatch { width:24px; height:24px; accent-color:var(--minus); }
+#dFound { color:var(--minus); }
+#dNest, .egg-pick > div { display:grid; gap:8px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+#dNest { margin:10px 0 20px; grid-template-columns:repeat(6,minmax(0,1fr)); }
+#dNest > div, .egg-pick button {
+  display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;
+  padding:8px 3px; border:2px solid var(--line); border-radius:16px;
+  background:linear-gradient(color-mix(in srgb,var(--hue) 17%,var(--panel)),var(--panel) 80%);
+  color:var(--ink); line-height:1.35;
+}
+#dNest svg { width:min(100%,96px); }
+#dNest .found, .egg-pick button[aria-pressed=true] { border-color:var(--hue); box-shadow:inset 0 0 0 2px var(--hue); }
+#dNest span { font-size:14px; margin:3px 0; }
+#dNest small, .egg-pick > span { color:var(--muted); font-size:13px; }
+.egg-pick { width:min(100%,510px); display:grid; gap:6px; }
+.egg-pick > b { font-size:clamp(16px,7cqmin,24px); }
+.egg-pick button { padding:4px; font-size:17px; }
+.egg-pick button[aria-pressed=true] { background:color-mix(in srgb,var(--hue) 30%,var(--panel)); }
+.egg-pick svg { width:min(100%,42cqmin,110px); height:min(33cqmin,96px); }
+.egg-pick small { min-height:min(11cqmin,31px); font-size:13px; display:flex; align-items:center; justify-content:center; gap:2px; }
+.egg-pick small svg { width:min(12cqmin,34px); height:min(11cqmin,31px); }
+.duoplay:has(.egg-pick) .msg { background:var(--panel); }
+@media (max-width:360px) { .egg-pick small svg { display:none; } }
+.egg-pick button[aria-pressed=true] b::before { content:"✓ "; }
+.hatch-status { text-align:center; color:var(--minus); }
+.hatch-status i { font: bold 16px/1 sans-serif; }
+.charge0 { color:#e77900; }
+.charge1 { color:#218ceb; }
+@media (max-width:760px) { #dNest { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@container (max-height:210px) or (max-width:210px) {
+  .dpane .msg { padding:3px; gap:2px; }
+  .egg-pick, .egg-pick > div { gap:2px; }
+  .egg-pick button { padding:0; border-radius:9px; font-size:14px; }
+  .egg-pick svg { height:25cqmin; }
+  .egg-pick small, .egg-pick > span { font-size:11px; }
+  .msg .mmon svg { width:54px; height:44px; }
+  .dpane .msg > b { font-size:19px; }
 }
