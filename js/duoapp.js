@@ -3,8 +3,9 @@
 //   直放：上面、下面是答題區（上面倒過來），中間是戰場。
 // 戰場規則在 battle.js，題目在 duo.js。
 import { TYPES, typeOf } from "./duo.js";
+import { drawRealm, drawBurst, drawVortex } from "./castlefx.js";
 import { dragonArt, eggArt, elements } from "./dragonart.js";
-import { DRAGONS, dragonKey, setEgg, BATTLE_PACE, CASTLE_HP, STAGES, TEAM_SKILLS, WEAPONS, castlePos, choose, correct, createBattle, nextStage, step, takeEvents } from "./battle.js";
+import { DRAGONS, fieldSpeed, dragonKey, setEgg, BATTLE_PACE, CASTLE_HP, STAGES, TEAM_SKILLS, WEAPONS, castlePos, choose, correct, createBattle, nextStage, step, takeEvents } from "./battle.js";
 import { activeProfile, loadDuo, loadGrade, loadProfiles, logSessionAs, saveDuo } from "./storage.js";
 import { play, setSoundOn, soundOn, startMusic, stopMusic, unlock } from "./sfx.js";
 
@@ -43,6 +44,11 @@ const G = { on: false, b: null, raf: 0, last: 0, timers: [], players: [], fx: []
 const EYES = (y = 44, dx = 14, cx = 60) => `<ellipse cx="${cx - dx}" cy="${y}" rx="6" ry="7.5" fill="#fff"/><ellipse cx="${cx + dx}" cy="${y}" rx="6" ry="7.5" fill="#fff"/><circle cx="${cx - dx + 1}" cy="${y + 1.5}" r="3.6" fill="#2B1B17"/><circle cx="${cx + dx + 1}" cy="${y + 1.5}" r="3.6" fill="#2B1B17"/><circle cx="${cx - dx + 2.4}" cy="${y}" r="1.2" fill="#fff"/><circle cx="${cx + dx + 2.4}" cy="${y}" r="1.2" fill="#fff"/>`;
 const MOUTH = (y = 60, cx = 60) => `<path d="M${cx - 8} ${y}q8 7 16 0" fill="none" stroke="#2B1B17" stroke-width="3" stroke-linecap="round"/>`;
 const ART = {
+  puffer: `<g stroke="#215977" stroke-width="3" stroke-linejoin="round"><path d="M36 49Q4 19 12 61L6 72Q21 82 36 64M84 49Q116 19 108 61L114 72Q99 82 84 64" fill="#FFBC42"/><path d="M32 31L26 16L44 22L56 6L68 21L86 12L85 35" fill="#5ED7DA"/><ellipse cx="60" cy="55" rx="39" ry="36" fill="#38C6CF"/></g><ellipse cx="60" cy="69" rx="32" ry="20" fill="#FFF8CD"/><path d="M36 34L39 30M46 30L49 27" stroke="white" stroke-width="5" stroke-linecap="round"/>${EYES(50,16)}<ellipse cx="60" cy="65" rx="8" ry="6" fill="#612E47" stroke="#FF9363" stroke-width="4"/>`,
+  owl: `<g stroke="#393165" stroke-width="3.2" stroke-linejoin="round"><path d="M39 55L4 29L14 58L8 56L35 81M81 55L116 29L106 58L112 56L85 81" fill="#8B77E4"/><path d="M25 13L48 25H72L95 13L90 39Q108 89 60 92Q12 89 30 39Z" fill="#6B55C1"/><path d="M55 21L68 5L65 18L75 16L58 36L61 22Z" fill="#FFE044"/></g><path d="M60 43C28 15 9 70 60 78C111 70 92 15 60 43" fill="#E4EAFF"/>${EYES(51,15)}<path d="M51 59L60 71L69 59Z" fill="#FFBD32" stroke="#553054" stroke-width="2"/>`,
+  ember: `<path d="M54 92Q9 88 23 37L38 51Q30 25 62 5Q58 29 79 37L87 22Q121 91 65 93Z" fill="#FF633B" stroke="#8A2C39" stroke-width="3.5" stroke-linejoin="round"/><path d="M60 89Q24 86 38 60L47 65Q45 49 64 33Q63 53 82 54Q100 84 60 89" fill="#FFDA52"/>${EYES(63,13)}${MOUTH(75)}`,
+  moon: `<g stroke="#382456" stroke-width="3" stroke-linejoin="round"><path d="M30 37L6 26L19 56L8 51L34 79M90 37L114 26L101 56L112 51L86 79" fill="#9A7DFE"/><circle cx="60" cy="56" r="37" fill="#443263" stroke="#FFDF68" stroke-width="5"/><path d="M36 29L31 6L49 18L60 3L71 18L89 6L84 29Z" fill="#FFD85A"/><path d="M55 19L60 12L65 19L60 26Z" fill="#DE4C98" stroke-width="1.6"/></g><path d="M29 57Q54 99 92 53Q83 105 40 83Z" fill="#BB9BFF"/>${EYES(51,16)}<path d="M48 62Q60 80 72 62Z" fill="#FF96BC"/>`,
+
   slime: `<path d="M18 86c-6 0-8-6-5-11C20 58 30 22 60 22s40 36 47 53c3 5 1 11-5 11z" fill="#7BD389" stroke="#3E9B52" stroke-width="3"/><ellipse cx="40" cy="38" rx="9" ry="5" fill="#fff" opacity=".55" transform="rotate(-25 40 38)"/>${EYES(52)}${MOUTH(68)}`,
   bat: `<path d="M44 46C30 28 12 30 4 44c8-2 12 4 10 10 6-5 13-2 14 4 4-6 12-6 16-2z" fill="#7E57C2" stroke="#4527A0" stroke-width="2.5"/><path d="M76 46c14-18 32-16 40-2-8-2-12 4-10 10-6-5-13-2-14 4-4-6-12-6-16-2z" fill="#7E57C2" stroke="#4527A0" stroke-width="2.5"/><circle cx="60" cy="52" r="28" fill="#9575CD" stroke="#4527A0" stroke-width="3"/>${EYES(48, 11)}<path d="M52 64q8 6 16 0" fill="none" stroke="#2B1B17" stroke-width="3" stroke-linecap="round"/>`,
   ghost: `<path d="M26 90V50c0-22 15-34 34-34s34 12 34 34v40l-8-7-9 7-9-7-8 7-8-7-9 7-9-7z" fill="#F5F7FF" stroke="#9FA8DA" stroke-width="3" stroke-linejoin="round"/>${EYES(48, 12)}<ellipse cx="60" cy="66" rx="6" ry="7" fill="#2B1B17"/>`,
@@ -100,6 +106,9 @@ function renderSetup() {
   $("dSkills").innerHTML = Object.entries(TEAM_SKILLS).map(([id, s]) => `<button data-skill="${id}" aria-pressed="${id === teamSkill}"><span class="sigil" aria-hidden="true">${s.icon}</span><b>${s.name}</b><small>${s.desc}</small></button>`).join("");
   if (startStage > open) startStage = 0;
   $("dStages").innerHTML = STAGES.map((st, i) => `<button data-v="${i}" aria-pressed="${startStage === i}" ${i > open ? "disabled" : ""}><span class="dmon">${svgOf(st.monster)}</span><b>第 ${i + 1} 關</b><small>${i > open ? "還沒打開" : st.name}</small></button>`).join("");
+  const info = STAGES[startStage];
+  $("dTip").textContent = info.hint ? info.name + " · " + info.hint + " 各答對一題點亮砲塔。" : "";
+  $("dTip").hidden = !info.hint;
   $("dBest").textContent = best >= STAGES.length ? `${STAGES.length} 關都守住了！可以從任何一關開始。` : `已開放到第 ${open + 1} 關（共 ${STAGES.length} 關）。`;
 }
 export function renderDuo() { bind(); stopGame(false); renderSetup(); }
@@ -159,8 +168,6 @@ function start() {
   G.players.forEach((p, i) => { q$(i, ".pname").textContent = p.name; pane(i).style.setProperty("--pc", p.color); });
   layout();
   G.b = createBattle({ aspect: G.S / G.L, stage: startStage, skill: teamSkill });
-  renderTeam();
-  speedFix();
   try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* 不支援就算了 */ }
   try { navigator.wakeLock?.request("screen").then((l) => { G.lock = l; }).catch(() => {}); } catch { /* 不支援就算了 */ }
   stageIntro();
@@ -169,9 +176,10 @@ function start() {
   G.raf = requestAnimationFrame(loop);
 }
 // 模擬是用比例 0.75 的戰場調平衡的；戰場比較長的時候怪物走快一點，走到城堡的時間一樣
-function speedFix() { G.b.speedK = Math.max(1, G.b.aspect / 0.75); }
+function speedFix() { G.b.speedK = fieldSpeed(G.b); }
 
 function stageIntro() {
+  speedFix();
   renderTeam();
   if (!G.hatch) return countdown();
   // 兩個人坐在不同方向，各自選蛋時暫停戰場，不用搶時間。
@@ -180,11 +188,11 @@ function stageIntro() {
   $("dPause").disabled = true;
   for (const k of [0, 1]) {
     showMsg(k, `<div class="egg-pick">
-      <b>第 ${G.b.stage + 1} 關 · 選一顆蛋</b>
+      <b>第 ${G.b.stage + 1} 關 · ${STAGES[G.b.stage].name}</b>
       <div>${Object.entries(elements).map(([id, el]) =>
         `<button data-egg="${id}" aria-pressed="false" style="--hue:${el.color}">${eggArt(id)}<b>${el.name}</b><small></small></button>`
       ).join("")}</div>
-      <span role="status">一起選，看看會孵出誰！</span></div>`);
+      <span role="status">${STAGES[G.b.stage].hint || "各選一顆蛋，看看會孵出誰！"}</span></div>`);
   }
 }
 
@@ -295,7 +303,7 @@ function renderTeam() {
 function renderSide(k) {
   const p = G.players[k], t = G.b.turrets[k];
   renderHearts(k);
-  q$(k, ".pstat").textContent = `第 ${G.b.stage + 1} 關`;
+  q$(k, ".pstat").textContent = t.charged ? `第 ${G.b.stage + 1} 關` : "⚡答對充能";
   q$(k, ".gear").innerHTML = Object.entries(t.weapons).map(([w, lv]) => `<span class="chip" title="${WEAPONS[w].name}">${icon(w)}${dots(lv)}</span>`).join("")
     + (t.atk ? `<span class="chip" title="攻擊力">${icon("atk")}${dots(t.atk)}</span>` : "") + (t.spd ? `<span class="chip" title="攻擊速度">${icon("spd")}${dots(t.spd)}</span>` : "");
   const offer = p.wait > 0 ? null : t.offer;
@@ -367,7 +375,11 @@ function tickSide(k, dt) {
 /* ---------- 特效 ---------- */
 function handleEvents(events) {
   for (const e of events) {
-    if (e.type === "hatch") {
+    if (["pop", "dash", "spark", "portal", "power"].includes(e.type)) {
+      G.fx.push({ ...e, life: e.type === "portal" ? 1.2 : 0.55, age: 0 });
+      if (e.type === "portal") play("portal");
+      if (e.type === "pop") play("ice");
+    } else if (e.type === "hatch") {
       if (e.level === 1) {
         const d = loadDuo();
         if (!d.dragons.includes(e.key)) { d.dragons.push(e.key); saveDuo(d); }
@@ -404,7 +416,7 @@ function flash(k, text) {
 
 /* ---------- 畫戰場 ---------- */
 const FX_COLOR = { arrow: "#6D4C41", laser: "#E53935", wave: "#7E57C2", bolt: "#FFD600", ice: "#4FC3F7", special: "#FF4081" };
-const TEAM_COLOR = { meteor: "#AE400F", frost: "#08649C", ward: "#187660" };
+const TEAM_COLOR = { vortex: "#6535BA", meteor: "#AE400F", frost: "#08649C", ward: "#187660" };
 function drawBreath(ctx, f, x, y, u, progress) {
   const color = DRAGONS[f.key].color;
   ctx.save();
@@ -449,6 +461,8 @@ function draw(dt) {
   }
   ctx.fillStyle = "rgba(255,255,255,.35)";
   for (let i = 0; i < 18; i++) { const [x, y] = toScreen(((i * 0.37) % 1), ((i * 0.53) % 1) * b.aspect); ctx.beginPath(); ctx.arc(x, y, u * 0.012, 0, 7); ctx.fill(); }
+  const realm = STAGES[b.stage].monster;
+  if (STAGES[b.stage].charge) drawRealm(ctx, realm, W, H, reducedMotion.matches ? 0 : b.t);
   // 城堡
   const c = castlePos(b), [cx, cy] = toScreen(c.x, c.y), cs = u * 0.09;
   const ouch = G.fx.some((f) => f.type === "ouch");
@@ -474,18 +488,25 @@ function draw(dt) {
   // 砲塔
   for (const t of b.turrets) {
     const [x, y] = toScreen(t.x, t.y), r = u * 0.045 + Object.keys(t.weapons).length * u * 0.004;
-    ctx.fillStyle = COLORS[t.p]; ctx.strokeStyle = "#fff"; ctx.lineWidth = r * 0.18;
+    ctx.fillStyle = t.charged ? COLORS[t.p] : "#656779"; ctx.strokeStyle = "#fff"; ctx.lineWidth = r * 0.18;
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#fff"; ctx.font = `700 ${r * 0.9}px Fredoka, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     const lv = Object.values(t.weapons).reduce((s, v) => s + v, 0) + t.atk + t.spd;
-    ctx.fillText(String(lv), x, y + r * 0.05);
+    ctx.fillText(t.charged ? String(lv) : "ϟ", x, y + r * 0.05);
   }
   // 怪物
   for (const m of b.monsters) {
-    const [x, y] = toScreen(m.x, m.y), s = u * (m.boss ? 0.2 : 0.095), bob = reducedMotion.matches ? 0 : Math.sin(m.wob) * s * 0.06;
+    const [x, y] = toScreen(m.x, m.y), s = u * (m.boss ? 0.2 : m.small ? 0.064 : 0.095), bob = reducedMotion.matches ? 0 : Math.sin(m.wob) * s * 0.06;
     const img = IMG[m.kind];
     if (m.slow > 0) { ctx.fillStyle = "rgba(129,212,250,.55)"; ctx.beginPath(); ctx.arc(x, y, s * 0.6, 0, 7); ctx.fill(); }
     if (img && img.complete) ctx.drawImage(img, x - s / 2, y - s * 0.42 + bob, s, s * 0.83);
+    if (m.bubble || m.charge > 0) {
+      const radius = s * (m.bubble ? 0.54 : 0.5 + m.charge * 0.25);
+      ctx.beginPath(); ctx.arc(x,y,radius,0,7);
+      ctx.fillStyle = m.bubble ? "rgba(155,244,255,.24)" : "rgba(255,213,40,.25)"; ctx.fill();
+      ctx.lineWidth = u * 0.007; ctx.strokeStyle = m.bubble ? "#F0FFFE" : "#FFBA00"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x,y,radius*0.82,3.6,4.35); ctx.stroke();
+    }
     if (m.frozen > 0) {
       ctx.fillStyle = "#D9FAFF"; ctx.strokeStyle = TEAM_COLOR.frost; ctx.lineWidth = u * 0.005;
       ctx.font = `bold ${s * 0.8}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -511,7 +532,10 @@ function draw(dt) {
     const a = Math.max(0, 1 - f.age / f.life);
     const progress = reducedMotion.matches ? 1 : 1 - a;
     ctx.globalAlpha = a;
-    if (f.type === "breath") {
+    if (["pop","spark","portal","dash","power"].includes(f.type)) {
+      const [x,y] = toScreen(f.x, f.y);
+      drawBurst(ctx, f.type, x, y, u, progress, COLORS[f.p]);
+    } else if (f.type === "breath") {
       drawBreath(ctx, f, dx, dy, u, progress);
     } else if (f.type === "hatch" || f.type === "heal") {
       const healing = f.type === "heal";
@@ -530,6 +554,7 @@ function draw(dt) {
       const [x, y] = toScreen(f.x, f.y), r = u * (0.15 + progress * 0.13);
       ctx.strokeStyle = TEAM_COLOR[skill]; ctx.lineWidth = u * 0.01;
       ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
+      if (skill === "vortex") drawVortex(ctx, x, y, u, progress);
       if (f.emblem) {
         // 兩座砲塔的光在城堡會合，再展開各自的星紋。
         for (const t of b.turrets) {
@@ -600,6 +625,17 @@ function draw(dt) {
     ctx.globalAlpha = 1;
   }
   G.fx = G.fx.filter((f) => f.age < f.life);
+  // 只在整數比例改變時更新血條，避免每格重建畫面。
+  const boss = b.monsters.find(m => m.boss);
+  const percent = boss ? Math.ceil(boss.hp / boss.max * 100) : null;
+  if (G.bossHP !== percent) {
+    G.bossHP = percent;
+    $("dBoss").hidden = !boss;
+    if (boss) {
+      $("dBoss").style.setProperty("--hp", percent + "%");
+      $("dBoss").textContent = "魔王 " + percent + "%";
+    }
+  }
 }
 
 /* ---------- 結束 ---------- */

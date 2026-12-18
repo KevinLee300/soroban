@@ -13,6 +13,10 @@ export const STAGES = [
   { monster: "mushroom", name: "蘑菇森林", guests: ["slime", "bat"], ground: "#C4DFAD", count: 46, hp: 31, speed: 0.062, every: 0.65, boss: 450, gear: 4 },
   { monster: "crystal", name: "水晶洞窟", guests: ["rock", "ghost"], ground: "#C7CBE5", count: 50, hp: 38, speed: 0.065, every: 0.58, boss: 560, gear: 5 },
   { monster: "bee", name: "蜂蜜山谷", guests: ["mushroom", "crystal"], ground: "#F1DCA1", count: 56, hp: 44, speed: 0.073, every: 0.54, boss: 700, gear: 6 },
+  { monster: "puffer", name: "泡泡海灣", hint: "泡泡能擋第一擊，快用連射！", guests: ["bee", "ghost"], ground: "#89DEE1", count: 52, hp: 48, speed: 0.066, every: 0.58, boss: 830, gear: 5, charge: true },
+  { monster: "owl", name: "雷鳴雲城", hint: "看見黃圈就要衝刺了，冰封牠！", guests: ["bat", "puffer"], ground: "#B4BDF4", count: 56, hp: 55, speed: 0.068, every: 0.55, boss: 940, gear: 6, charge: true },
+  { monster: "ember", name: "熔岩火山", hint: "火團會分裂，用衝擊波一起打！", guests: ["rock", "mushroom"], ground: "#FFC59E", count: 48, hp: 58, speed: 0.063, every: 0.62, boss: 1060, gear: 6, charge: true },
+  { monster: "moon", name: "月蝕星宮", hint: "魔王半血會召喚援軍，準備合招！", guests: ["owl", "ember"], ground: "#43377D", count: 60, hp: 65, speed: 0.069, every: 0.54, boss: 1350, gear: 7, charge: true },
 ];
 const TRAITS = {
   bat: { speed: 1.25, hp: 0.75 },
@@ -43,6 +47,7 @@ export const TEAM_SKILLS = {
   meteor: { name: "流星雨", icon: "☄", desc: "流星追打最靠近城堡的三隻怪。" },
   frost: { name: "極光冰封", icon: "❄", desc: "凍住場上所有怪物兩秒。" },
   ward: { name: "守護星盾", icon: "⬡", desc: "擋住下一次撞擊，魔王也擋得住！" },
+  vortex: { name: "雙星旋風", icon: "✦", desc: "雙色旋風打退全場怪物，魔王也會後退！" },
 };
 
 // 火、冰、雷兩兩組合。只用本關的答題數，避免沿用上關保留的合招星星。
@@ -117,7 +122,7 @@ export function createBattle({ aspect = 1, stage = 0, rng = Math.random, skill =
   const turrets = [0, 1].map((p) => ({
     p, x: p ? 0.62 : 0.38, y: aspect / 2,
     weapons: gear ? { arrow: 3, wave: 2, [p ? "laser" : "ice"]: 2 } : { arrow: 1 },
-    cd: { arrow: 0.3 }, atk: gear ?? 0, spd: gear ?? 0, correct: 0, picks: 0, offer: null,
+    charged: !STAGES[stage].charge, cd: { arrow: 0.3 }, atk: gear ?? 0, spd: gear ?? 0, correct: 0, picks: 0, offer: null,
   }));
   return {
     aspect, rng, stage, t: 0, castle: CASTLE_HP, monsters: [], nextId: 1, spawned: 0, spawnT: 1, bossOut: false,
@@ -127,18 +132,22 @@ export function createBattle({ aspect = 1, stage = 0, rng = Math.random, skill =
   };
 }
 
+// 新關有近身分裂、衝刺，加長的戰場只補回部分速度，讓橫放平板仍有反應時間。
+export const fieldSpeed = (b) => 1 + Math.max(0, b.aspect / 0.75 - 1) * (STAGES[b.stage].charge ? 0.65 : 1);
 export const castlePos = (b) => ({ x: 0.5, y: b.aspect / 2 });
 const dist = (a, c) => Math.hypot(a.x - c.x, a.y - c.y);
 const alive = (b) => b.monsters.filter((m) => m.hp > 0);
 
 function spawn(b, boss = false) {
   const s = STAGES[b.stage], top = b.rng() < 0.5, x = 0.06 + b.rng() * 0.88;
+  const margin = s.charge ? 0 : 0.03;
   const slot = b.spawned % 4;
   const kind = !boss && s.guests && slot >= 2 ? s.guests[slot - 2] : s.monster;
   const traits = !boss && s.guests ? TRAITS[kind] : null;
   const hp = boss ? s.boss : Math.round(s.hp * (traits?.hp ?? 1));
   b.monsters.push({
-    id: b.nextId++, kind, boss, x, y: top ? -0.03 : b.aspect + 0.03,
+    id: b.nextId++, kind, boss, x, y: top ? -margin : b.aspect + margin,
+    bubble: kind === "puffer",
     hp, max: hp, speed: s.speed * (boss ? 0.55 : 0.85 + b.rng() * 0.3) * (traits?.speed ?? 1), wob: b.rng() * 6, slow: 0,
   });
   b.events.push({ type: "spawn", boss });
@@ -151,9 +160,35 @@ function byDanger(b, p) {
   return alive(b).sort((m, n) => (p === undefined ? 0 : (mySide(n, p) ? 1 : 0) - (mySide(m, p) ? 1 : 0)) || dist(m, c) - dist(n, c));
 }
 
+// 援軍不計入出怪進度，但要全部清掉才能過關。離城太近的火星留一段反應距離。
+function reinforcements(b, m, eclipse) {
+  const c = castlePos(b), n = eclipse ? 4 : 2;
+  const angle = Math.atan2(m.y - c.y, m.x - c.x);
+  const r = eclipse ? 0.36 : Math.max(0.14 + 0.06 * (b.speedK || 1), dist(m, c));
+  const hp = Math.ceil(STAGES[b.stage].hp * (eclipse ? 0.75 : 0.2));
+  for (let i = 0; i < n; i++) {
+    const a = angle + (eclipse ? i * Math.PI / 2 : i ? 0.19 : -0.19);
+    const x = Math.max(0.03, Math.min(0.97, c.x + r * Math.cos(a)));
+    const y = Math.max(0.03, Math.min(b.aspect - 0.03, c.y + r * Math.sin(a)));
+    b.monsters.push({ id:b.nextId++, kind:eclipse ? "moon" : "ember", small:true, boss:false,
+      x, y, hp, max:hp, speed:STAGES[b.stage].speed * 1.15, wob:a, slow:0 });
+    b.events.push({ type:eclipse ? "portal" : "spark", x, y });
+  }
+}
+
 function damage(b, m, dmg, by, weapon) {
   if (m.hp <= 0) return;
+  if (m.bubble) {
+    m.bubble = false;
+    b.events.push({ type:"pop", x:m.x, y:m.y });
+    return;
+  }
   m.hp -= dmg;
+  if (m.kind === "ember" && !m.small && m.hp <= 0) reinforcements(b, m, false);
+  if (m.kind === "moon" && m.boss && !m.summoned && m.hp <= m.max / 2) {
+    m.summoned = true;
+    reinforcements(b, m, true);
+  }
   b.events.push({ type: "hit", id: m.id, x: m.x, y: m.y, by, weapon });
   if (m.hp <= 0) b.events.push({ type: "kill", id: m.id, x: m.x, y: m.y, boss: m.boss, kind: m.kind, by });
 }
@@ -171,6 +206,15 @@ function castTogether(b) {
         b.events.push({ type: "meteor", x: m.x, y: m.y });
         damage(b, m, 5 + b.stage * 2, null, "meteor");
       }
+    } else if (b.skill === "vortex") {
+      const c = castlePos(b);
+      for (const m of targets) {
+        const d = dist(m, c);
+        const push = m.boss ? 0.045 : 0.12;
+        m.x = Math.min(0.99, Math.max(0.01, m.x + (d ? (m.x-c.x)/d : 1) * push));
+        m.y = Math.min(b.aspect, Math.max(0, m.y + (d ? (m.y-c.y)/d : 0) * push));
+        damage(b, m, 2 + b.stage, null, "vortex");
+      }
     } else {
       for (const m of targets) m.frozen = 2;
     }
@@ -182,7 +226,7 @@ function castTogether(b) {
 
 // 一座砲塔的一種武器射一次
 function fire(b, t, w) {
-  const lv = t.weapons[w], d = WEAPONS[w].dmg * dmgMult(t), list = byDanger(b, t.p);
+  const lv = t.weapons[w], d = WEAPONS[w].dmg * dmgMult(t) * (t.charged ? 1 : 0.5), list = byDanger(b, t.p);
   if (!list.length) return false;
   const c = castlePos(b);
   if (w === "arrow") {
@@ -245,7 +289,18 @@ export function step(b, dt) {
       continue;
     }
     if (m.slow > 0) m.slow -= dt;
-    const v = m.speed * (b.speedK || 1) * (m.slow > 0 ? 0.45 : 1); // speedK：戰場比較長時，畫面會讓怪物走快一點
+    if (m.kind === "owl" && d <= 0.32 && m.charge === undefined) m.charge = 0.75;
+    if (m.charge > 0) {
+      m.charge -= dt;
+      if (m.charge <= 0) {
+        m.dash = 0.65;
+        b.events.push({ type:"dash", x:m.x, y:m.y });
+      }
+      continue;
+    }
+    const rush = m.dash > 0;
+    if (rush) m.dash -= dt;
+    const v = m.speed * (rush ? 2.7 : 1) * (b.speedK || 1) * (m.slow > 0 ? 0.45 : 1); // speedK：戰場比較長時，畫面會讓怪物走快一點
     m.wob += dt * 5;
     m.x += ((c.x - m.x) / d) * v * dt;
     m.y += ((c.y - m.y) / d) * v * dt;
@@ -294,6 +349,10 @@ export function correct(b, p) {
   if (b.state !== "play") return b;
   const t = b.turrets[p];
   t.correct++;
+  if (!t.charged) {
+    t.charged = true;
+    b.events.push({ type:"power", x:t.x, y:t.y, p });
+  }
   feedDragon(b, p);
   const m = byDanger(b, p)[0];
   if (m) { b.events.push({ type: "special", p, x1: t.x, y1: t.y, x2: m.x, y2: m.y }); damage(b, m, SPECIAL_DMG * dmgMult(t), p, "special"); }
@@ -326,6 +385,7 @@ export function choose(b, p, cardId) {
 export function nextStage(b) {
   b.egg = null;
   b.stage++; b.spawned = 0; b.spawnT = 1.5; b.bossOut = false; b.monsters = []; b.state = "play";
+  for (const t of b.turrets) t.charged = !STAGES[b.stage].charge;
   b.castle = Math.min(CASTLE_HP, b.castle + 3);
   return b;
 }

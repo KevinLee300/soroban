@@ -551,7 +551,10 @@ svg.tick { width: 100%; height: auto; display: block; overflow: visible; touch-a
 #dSkills button[aria-pressed="true"] { border-color: var(--minus); background: var(--minus-soft); }
 #dSkills .sigil { grid-row: span 2; font-size: 32px; text-align: center; color: var(--minus); }
 #dSkills small { color: var(--muted); }
-#dTeam { position: absolute; inset: 5px auto auto 50%; transform: translateX(-50%); padding: 3px 12px; border-radius: 20px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.battle-info { position:absolute; top:5px; left:50%; transform:translateX(-50%); pointer-events:none; text-align:center; }
+#dBoss { margin:3px auto; font-size:12px; line-height:18px; font-weight:700; color:white; background:linear-gradient(90deg,#B32754 var(--hp),#322344 var(--hp)); border-radius:10px; border:1px solid white; }
+#dTip { padding:9px 12px; background:var(--t4); color:var(--ink); border-radius:10px; }
+#dTeam { padding: 3px 12px; border-radius: 20px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 body.duo-on { overflow: hidden; }
 .duoplay { position: fixed; inset: 0; z-index: 60; background: #1F2A1C; display: grid; grid-template-rows: 1fr minmax(0, 1.25fr) 1fr; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .duoplay.land { grid-template-rows: none; grid-template-columns: 1fr minmax(0, 1.25fr) 1fr; }
