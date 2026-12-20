@@ -90,7 +90,7 @@ test("第 6–16 關有不同的怪物和指定魔王，且可以直接開始", 
   }
 });
 
-test("答對：放大絕招；每答對 2 題可以選一張升級卡", () => {
+test("答對會追擊；每答對 2 題可以選一張升級卡", () => {
   const b = B.createBattle({ rng: seeded(7) });
   for (let i = 0; i < 80; i++) B.step(b, 0.05); // 讓怪物出來
   B.correct(b, 0);
@@ -104,6 +104,118 @@ test("答對：放大絕招；每答對 2 題可以選一張升級卡", () => {
   assert.equal(new Set(offer.map((c) => c.id)).size, 3);
   assert.ok(offer.some((c) => c.kind === "new" || c.kind === "up"), "一定有一張武器卡");
   assert.equal(b.turrets[1].offer, null, "另一個人的不受影響");
+});
+
+test("大絕招集滿三格才可放，空場保留、換關保留，兩人接力傷害算合作", () => {
+  const b = B.createBattle({ skill: "ward" });
+  B.correct(b, 0); B.correct(b, 0);
+  assert.equal(B.ultimate(b, 0), false);
+  for (const p of [0, 0, 1, 1, 1]) B.correct(b, p);
+  assert.equal(B.ultimate(b, 0), false);
+  B.nextStage(b);
+  assert.deepEqual(b.turrets.map(t => t.energy), [3, 3]);
+  b.shield = false;
+  b.monsters = [monster(1, 0.2), monster(2, 0.8)];
+  assert.ok(B.ultimate(b, 1));
+  assert.equal(B.ultimate(b, 1), false);
+  assert.equal(B.relaySeconds(b, 1), 0);
+  assert.equal(B.relaySeconds(b, 0), 3);
+  b.t += 2.9 * B.BATTLE_PACE;
+  assert.ok(B.ultimate(b, 0));
+  assert.deepEqual(b.scores.map(s => s.damage), [0, 22, 44]);
+  assert.ok(b.shield);
+  assert.equal(b.combos, 1);
+  assert.deepEqual(b.turrets.map(t => t.energy), [0, 0]);
+});
+
+test("第一發清場仍可接力拿盾，超過三秒就各算個人攻擊", () => {
+  for (const delay of [1, 3.1]) {
+    const b = B.createBattle();
+    for (const t of b.turrets) t.energy = 3;
+    b.monsters = [{ ...monster(1, 0.2), hp: 1 }];
+    B.ultimate(b, 0);
+    b.t += delay * B.BATTLE_PACE;
+    if (delay > 3) b.monsters.push(monster(2, 0.7));
+    assert.ok(B.ultimate(b, 1));
+    assert.equal(b.shield, delay < 3);
+    assert.equal(b.scores[1].damage, delay < 3 ? 0 : 8);
+  }
+});
+
+test("中場每關只抽一次，事件期間不出怪、不答題、不選卡，金幣不能重複拿", () => {
+  const b = B.createBattle();
+  assert.equal(B.startBonus(b), false);
+  B.correct(b, 0); B.correct(b, 0);
+  b.spawned = 12;
+  assert.ok(B.startBonus(b, () => 0));
+  assert.equal(b.bonus.id, "coins");
+  B.step(b, 5); B.correct(b, 0);
+  assert.equal(b.t, 0);
+  assert.equal(b.turrets[0].correct, 2);
+  assert.equal(B.choose(b, 0, b.turrets[0].offer[0].id), false);
+  for (const p of [0, 1]) for (let i = 0; i < 3; i++) {
+    assert.ok(B.collectBonus(b, p, i));
+    assert.equal(B.collectBonus(b, p, i), false);
+  }
+  assert.ok(b.shield);
+  assert.deepEqual(b.turrets.map(t => t.energy), [3, 1]);
+  assert.equal(B.ultimate(b, 0), false);
+  b.bonus = null;
+  assert.equal(B.startBonus(b), false);
+  B.nextStage(b); b.spawned = 15;
+  assert.ok(B.startBonus(b, () => 0));
+  assert.notEqual(b.bonus.id, "coins");
+});
+
+test("彩虹讓兩座砲塔冷卻加倍，愛心先補血再送盾", () => {
+  const b = B.createBattle();
+  b.spawned = 12;
+  B.startBonus(b, () => 0.5);
+  for (const p of [0, 1]) B.collectBonus(b, p, 0);
+  b.bonus = null;
+  assert.equal(b.haste, 8 * B.BATTLE_PACE);
+  B.step(b, 0.1);
+  for (const t of b.turrets) assert.ok(Math.abs(t.cd.arrow - 0.1) < 1e-6);
+  B.nextStage(b); b.spawned = 15; b.castle--;
+  B.startBonus(b, () => 0.99);
+  B.collectBonus(b, 0, 0);
+  assert.equal(b.castle, B.CASTLE_HP);
+  assert.equal(b.shield, false);
+  B.collectBonus(b, 1, 0);
+  assert.ok(b.shield);
+});
+
+test("八種進化都能先拿搭檔或先滿級，會出現進化卡並保留兩種武器", () => {
+  for (const w of B.WEAPON_IDS) for (const first of [true, false]) {
+    const { partner } = B.EVOLUTIONS[w], b = B.createBattle(), t = b.turrets[0];
+    t.weapons = first ? { [w]: 4, [partner]: 1 } : { [w]: 5 };
+    assert.equal(B.evolution(t.weapons, w), null);
+    t.offer = B.makeOffer(t, seeded(45)); t.picks = 1;
+    const card = t.offer.find(c => c.evolves?.includes(w));
+    assert.ok(B.choose(b, 0, card.id));
+    B.nextStage(b);
+    assert.equal(B.evolution(t.weapons, w), B.EVOLUTIONS[w]);
+    assert.equal(t.weapons[partner], 1);
+    assert.equal(B.evolution(b.turrets[1].weapons, w), null);
+  }
+});
+
+test("進化確實改變八種攻擊的傷害、目標數或控場", () => {
+  function fire(w, evolved) {
+    const b = B.createBattle(), t = b.turrets[0], partner = B.EVOLUTIONS[w].partner;
+    t.weapons = { [w]: 5 }; t.cd = { [w]: 0, [partner]: 9 };
+    if (evolved) t.weapons[partner] = 1;
+    b.monsters = Array.from({length: 8}, (_, i) => monster(i, 0.26 + i * 0.01));
+    B.step(b, 0.01);
+    return b;
+  }
+  for (const w of ["arrow", "laser", "bomb", "star"]) {
+    assert.ok(fire(w, true).scores[0].damage > fire(w, false).scores[0].damage, w);
+  }
+  for (const [w, effect] of [["wave", "slow"], ["bolt", "frozen"], ["vine", "root"], ["ice", "slow"]]) {
+    const count = evo => fire(w, evo).monsters.filter(m => m[effect] > 0).length;
+    assert.ok(count(true) > count(false), w);
+  }
 });
 
 test("升級卡：攻擊力、攻擊速度、學會新武器、武器升級都有效；武器最多 5 級", () => {

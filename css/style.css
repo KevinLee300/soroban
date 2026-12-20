@@ -556,6 +556,7 @@ svg.tick { width: 100%; height: auto; display: block; overflow: visible; touch-a
 #dWeapons > div { display: grid; grid-template-columns: 44px 1fr; align-items: center; column-gap: 8px; }
 #dWeapons .ico { grid-row: span 2; width: 40px; height: 40px; }
 #dWeapons small { color: var(--muted); }
+#dWeapons .recipe { grid-column: 2; color: var(--minus); margin-top: 4px; }
 .battle-info { position:absolute; top:5px; left:50%; transform:translateX(-50%); pointer-events:none; text-align:center; }
 #dBoss { margin:3px auto; font-size:12px; line-height:18px; font-weight:700; color:white; background:linear-gradient(90deg,#B32754 var(--hp),#322344 var(--hp)); border-radius:10px; border:1px solid white; }
 #dTip { padding:9px 12px; background:var(--t4); color:var(--ink); border-radius:10px; }
@@ -622,7 +623,11 @@ body.duo-on { overflow: hidden; }
 .dmidbtns { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); display: flex; gap: 6px; }
 @media (max-width:620px) { .duoplay.land .dmidbtns .btn { padding-inline:5px; font-size:12px; } }
 .dmidbtns .btn { opacity: .85; white-space: nowrap; min-height: 44px; }
-@media (prefers-reduced-motion: reduce) { .card, .flash.go { animation: none; } .flash.go { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .card { animation: none; }
+  .flash.go { animation: flash-still .9s; }
+  @keyframes flash-still { from, to { opacity: 1; } }
+}
 
 /* 首頁 */
 .homecards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
@@ -1090,6 +1095,37 @@ button.flower-cell { background: var(--t4); }
 .dpane .card .ico.big { width: clamp(32px, 16cqmin, 66px); height: clamp(32px, 16cqmin, 66px); }
 .boost-preview { font: 600 clamp(12px, 5cqmin, 17px)/1.2 var(--f-num); color: var(--ink); }
 .dpane .gear { max-height: 100%; overflow-y: auto; }
+.dpane .pbody { grid-template-rows: minmax(0, 1fr); }
+.dpane .quiz { container-type: inline-size; }
+@container (max-width: 340px) {
+  .quiz .qscene .krow { gap: 3px; }
+  .quiz .qscene .krow .dgrid.small { --d: clamp(13px, 10cqi - 5px, 24px); gap: 2px; }
+  .quiz .qscene .kop { font-size: 20px; }
+  .quiz .qscene .coins .kcoin { width: 13cqi; height: 13cqi; }
+  .quiz .qscene .coins .c5 { width: 16cqi; height: 16cqi; }
+}
+.arsenal { align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 110px; }
+.ultimate { flex: none; min-height: 50px; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; color: var(--muted); padding: 3px; line-height: 1.25; font-size: 15px; }
+.ultimate small { display: block; font: 600 13px var(--f-num); }
+.ultimate:disabled { opacity: 1; }
+.ultimate:enabled { color: var(--ink); background: var(--t4); border-color: var(--glow); box-shadow: inset 0 -3px var(--t4e); }
+.ultimate.relay { background: var(--plus-soft); border-color: var(--plus); box-shadow: inset 0 -3px var(--plus); }
+.gear .evolved, .evo-pop { color: var(--minus); background: var(--minus-soft); border-color: var(--minus); }
+.evo-pop { white-space: nowrap; padding: 5px 12px; border-radius: 16px; font-size: 21px; text-shadow: none; }
+.card .evo-name { font-size: 12px; color: var(--minus); }
+.dpane .msg:has(.bonus-game) { background: var(--panel); }
+.bonus-game { display: grid; gap: clamp(4px, 3cqmin, 16px); font-size: clamp(14px, 6cqmin, 19px); }
+.bonus-game > b { font: 1.4em var(--f-display); }
+.bonus-game > div { display: flex; justify-content: center; gap: 12px; }
+.bonus-game button { width: clamp(52px, 28cqmin, 96px); aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--glow); background: var(--t4); font-size: clamp(28px, 14cqmin, 52px); padding: 0; }
+.bonus-game strong, .bonus-game button:disabled { color: var(--plus); }
+.bonus-game button:disabled { background: var(--plus-soft); border-color: currentColor; opacity: 1; }
+@container (max-height: 270px) or (max-width: 270px) {
+  .dpane .phead { gap: 4px; font-size: 12px; }
+  .dpane .hearts { letter-spacing: 0; }
+  .dpane .pname { font-size: 16px; max-width: 6em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dpane .pbody, .dpane .quiz { gap: 4px; }
+}
 .dpane .gear .chip { font-size: 12px; padding: 1px 4px; }
 .dpane .gear.compact { display: grid; grid-template-columns: repeat(2, 53px); gap: 3px; }
 .dpane .gear.compact .chip { justify-content: center; gap: 2px; padding: 2px 0; }

@@ -1,7 +1,7 @@
 // 一起守城堡（塔防＋倖存者）的戰場模擬。純邏輯，不碰 DOM，可以用 node --test 測試平衡。
 // 座標：x 從 0 到 1（左到右），y 從 0 到 aspect（上到下）。城堡在正中間。
 // 玩家 0 的砲塔在城堡左邊，玩家 1 的在右邊。怪物從上、下兩邊一直湧進來，往城堡走。
-// 答對 1 題：馬上放一發大絕招。答對 2 題：得到一次升級，選 3 張卡片的其中一張
+// 答對就追擊，集滿 3 格能量可手動放大絕招。每答對 2 題選一次升級
 // （攻擊力、攻擊速度、學會新武器、武器升級）。
 
 export const STAGES = [
@@ -46,7 +46,8 @@ export const CASTLE_HP = 10;
 export const BATTLE_PACE = 0.9; // 讓孩子有時間重試和看砲塔出招
 export const PER_UPGRADE = 2;   // 答對幾題換一次升級
 const REACH = 0.07;             // 怪物離城堡這麼近就算打到城堡
-const SPECIAL_DMG = 4;          // 答對時的大絕招
+const SPECIAL_DMG = 4;          // 答對時的追擊
+export const ENERGY_MAX = 3;
 export const MAX_WLV = 5;
 
 // 武器等級 1–5
@@ -61,6 +62,28 @@ export const WEAPONS = {
   star: { name: "追星箭", desc: "追打血量最多的怪物", rate: 0.56, dmg: 3.5 },
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
+
+// 主武器滿級，同一座砲塔學會搭檔就進化。兩種武器都保留。
+export const EVOLUTIONS = {
+  arrow: { partner: "bomb", name: "爆裂箭", desc: "每支箭都能炸到旁邊的怪" },
+  laser: { partner: "star", name: "星河光砲", desc: "光束變寬，威力加倍" },
+  wave: { partner: "ice", name: "寒冰浪", desc: "震到的怪物會變慢" },
+  bolt: { partner: "ice", name: "冰封閃電", desc: "閃電跳到哪裡就凍住哪裡" },
+  ice: { partner: "arrow", name: "冰晶箭雨", desc: "冰箭射向全場怪物" },
+  bomb: { partner: "bolt", name: "雷爆彈", desc: "爆炸後再電兩隻怪" },
+  vine: { partner: "wave", name: "大地荊棘", desc: "連城堡周圍的怪也一起纏住" },
+  star: { partner: "laser", name: "雙子流星", desc: "連射兩顆星，追打最強的怪" },
+};
+export function evolution(weapons, w) {
+  const e = EVOLUTIONS[w];
+  return weapons[w] === MAX_WLV && weapons[e.partner] ? e : null;
+}
+
+export const BONUSES = {
+  coins: { name: "金幣雨", icon: "🪙", count: 3, hint: "各撿 3 枚加 1 格能量。撿光送護盾！" },
+  rainbow: { name: "彩虹加速", icon: "🌈", count: 1, hint: "點彩虹！每人幫全隊加速 4 秒。" },
+  heart: { name: "愛心泉水", icon: "💗", count: 1, hint: "點愛心補血。血滿就送護盾！" },
+};
 
 export const TEAM_SKILLS = {
   meteor: { name: "流星雨", icon: "☄", desc: "流星追打最靠近城堡的三隻怪。" },
@@ -139,7 +162,7 @@ export function createBattle({ aspect = 1, stage = 0, rng = Math.random, skill =
   // 直接開後面的新關時，補上途中本來可以拿到的升級。
   const gear = STAGES[stage].gear;
   const turrets = [0, 1].map((p) => ({
-    p, x: p ? 0.62 : 0.38, y: aspect / 2,
+    p, x: p ? 0.62 : 0.38, y: aspect / 2, energy: 0,
     weapons: gear ? { arrow: 3, wave: 2, [p ? "laser" : "ice"]: 2 } : { arrow: 1 },
     charged: !STAGES[stage].charge, cd: { arrow: 0.3 }, atk: gear ?? 0, spd: gear ?? 0, correct: 0, picks: 0, offer: null,
   }));
@@ -149,6 +172,7 @@ export function createBattle({ aspect = 1, stage = 0, rng = Math.random, skill =
     // 前兩欄是個人，最後一欄是合招和龍息。換關時繼續累計。
     scores: Array.from({ length: 3 }, () => ({ damage: 0, kills: 0 })),
     turrets, skill, egg: null, stars: [false, false], shield: false, casts: 0,
+    relay: null, combos: 0, haste: 0, bonus: null, lastBonus: null, bonusPlayed: false,
     events: [],
   };
 }
@@ -285,30 +309,92 @@ function castTogether(b) {
   b.events.push({ type: "team", skill: b.skill });
 }
 
+// 使用戰場時間，暫停時不會錯過接力。
+export function relaySeconds(b, p) {
+  if (!b.relay || b.relay.p === p) return 0;
+  return Math.max(0, Math.ceil((b.relay.until - b.t) / BATTLE_PACE));
+}
+
+export function ultimate(b, p) {
+  const t = b.turrets[p], combo = relaySeconds(b, p) > 0;
+  if (b.state !== "play" || b.bonus || t.energy < ENERGY_MAX) return false;
+  const targets = alive(b).filter(m => m.y >= 0 && m.y <= b.aspect);
+  if (!targets.length && !combo) return false;
+  t.energy = 0;
+  b.relay = combo ? null : { p, until: b.t + 3 * BATTLE_PACE };
+  if (combo) { b.combos++; b.shield = true; }
+  for (const m of targets) {
+    damage(b, m, (8 + b.stage * 3) * (combo ? 2 : 1), combo ? null : p, "ultimate");
+  }
+  b.monsters = alive(b);
+  b.events.push({ type: "ultimate", p, combo });
+  return true;
+}
+
+// 每關中場抽一次，避免連續兩關相同。獨立抽籤，不改動出怪順序。
+export function startBonus(b, rng = Math.random) {
+  if (b.state !== "play" || b.bonusPlayed || b.spawned < STAGES[b.stage].count / 2 || b.relay?.until > b.t) return false;
+  const pool = Object.keys(BONUSES).filter(id => id !== b.lastBonus);
+  const id = pool[Math.floor(rng() * pool.length)];
+  b.lastBonus = id;
+  b.bonusPlayed = true;
+  b.bonus = { id, taps: [[], []] };
+  return true;
+}
+
+export function collectBonus(b, p, i) {
+  if (!b.bonus || b.state !== "play") return false;
+  const { id, taps } = b.bonus, count = BONUSES[id].count;
+  if (!Number.isInteger(i) || i < 0 || i >= count || taps[p].includes(i)) return false;
+  taps[p].push(i);
+  if (id === "rainbow") b.haste += 4 * BATTLE_PACE;
+  if (id === "heart") {
+    if (b.castle < CASTLE_HP) b.castle++;
+    else b.shield = true;
+  }
+  if (id === "coins" && taps[p].length === count) {
+    const t = b.turrets[p];
+    t.energy = Math.min(ENERGY_MAX, t.energy + 1);
+    if (taps[1-p].length === count) b.shield = true;
+  }
+  return true;
+}
+
 // 一座砲塔的一種武器射一次
 function fire(b, t, w) {
   const lv = t.weapons[w], d = WEAPONS[w].dmg * dmgMult(t) * (t.charged ? 1 : 0.5), list = byDanger(b, t.p);
   if (!list.length) return false;
-  const c = castlePos(b);
+  const c = castlePos(b), evo = evolution(t.weapons, w);
   if (w === "arrow") {
-    for (const m of list.slice(0, lv)) { b.events.push({ type: "arrow", p: t.p, x1: t.x, y1: t.y, x2: m.x, y2: m.y }); damage(b, m, d, t.p, w); }
+    for (const m of list.slice(0, lv)) {
+      b.events.push({ type: "arrow", p: t.p, x1: t.x, y1: t.y, x2: m.x, y2: m.y });
+      damage(b, m, d, t.p, w);
+      if (evo) {
+        b.events.push({ type: "spark", x: m.x, y: m.y });
+        for (const n of list) if (n !== m && dist(n, m) <= 0.09) damage(b, n, d * 0.5, t.p, w);
+      }
+    }
   } else if (w === "laser") {
     // 從砲塔射向最危險的怪物，一直延伸到畫面外，線附近的都打到
-    const m = list[0], dx = m.x - t.x, dy = m.y - t.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, width = 0.035 + 0.008 * lv;
+    const m = list[0], dx = m.x - t.x, dy = m.y - t.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, width = evo ? 0.13 : 0.035 + 0.008 * lv;
     for (const n of list) {
       const px = n.x - t.x, py = n.y - t.y, along = px * ux + py * uy, off = Math.abs(px * uy - py * ux);
-      if (along > 0 && off < width) damage(b, n, d * (1 + 0.5 * (lv - 1)), t.p, w);
+      if (along > 0 && off < width) damage(b, n, d * (1 + 0.5 * (lv - 1)) * (evo ? 2 : 1), t.p, w);
     }
     b.events.push({ type: "laser", p: t.p, x1: t.x, y1: t.y, x2: t.x + ux * 2, y2: t.y + uy * 2, width });
   } else if (w === "wave") {
     const r = 0.2 + 0.05 * lv;
-    for (const n of list) if (dist(n, c) < r) damage(b, n, d * (1 + 0.4 * (lv - 1)), t.p, w);
+    for (const n of list) if (dist(n, c) < r) {
+      if (evo) n.slow = 3;
+      damage(b, n, d * (1 + 0.4 * (lv - 1)), t.p, w);
+    }
     b.events.push({ type: "wave", p: t.p, x: c.x, y: c.y, r });
   } else if (w === "bolt") {
     let cur = list[0], from = { x: t.x, y: t.y };
     const hitIds = new Set();
     for (let k = 0; k < 2 + lv && cur; k++) {
       b.events.push({ type: "bolt", p: t.p, x1: from.x, y1: from.y, x2: cur.x, y2: cur.y });
+      if (evo) cur.frozen = Math.max(cur.frozen || 0, cur.boss ? 0.25 : 0.7);
       damage(b, cur, d * (1 + 0.3 * (lv - 1)), t.p, w);
       hitIds.add(cur.id); from = cur;
       cur = list.filter((n) => !hitIds.has(n.id) && n.hp > 0 && dist(n, from) < 0.25).sort((m, n) => dist(m, from) - dist(n, from))[0];
@@ -317,25 +403,32 @@ function fire(b, t, w) {
     const target = list[0], r = 0.1 + lv * 0.025;
     b.events.push({ type: w, p: t.p, x1: t.x, y1: t.y, x2: target.x, y2: target.y, r });
     for (const m of list) if (dist(m, target) <= r) damage(b, m, d * (1 + 0.32 * (lv - 1)), t.p, w);
+    if (evo) for (const m of list.filter(n => n !== target && n.hp > 0).slice(0, 2)) {
+      b.events.push({ type: "bolt", p: t.p, x1: target.x, y1: target.y, x2: m.x, y2: m.y });
+      damage(b, m, d, t.p, w);
+    }
   } else if (w === "vine") {
-    for (const m of list.slice(0, Math.ceil(lv / 2))) {
+    for (const m of list.filter((n, i) => i < Math.ceil(lv / 2) || (evo && dist(n, c) < 0.35))) {
       m.root = Math.max(m.root || 0, (0.45 + 0.09 * lv) * (m.boss ? 0.4 : 1));
       b.events.push({ type: w, p: t.p, x1: t.x, y1: t.y, x2: m.x, y2: m.y });
       damage(b, m, d * (1 + 0.4 * (lv - 1)), t.p, w);
     }
   } else if (w === "star") {
-    const target = list.reduce((a, m) => m.hp > a.hp ? m : a);
-    b.events.push({ type: w, p: t.p, x1: t.x, y1: t.y, x2: target.x, y2: target.y });
-    damage(b, target, d * (1 + 0.55 * (lv - 1)), t.p, w);
+    for (let i = 0; i < (evo ? 2 : 1); i++) {
+      const target = list.reduce((a, m) => m.hp > a.hp ? m : a);
+      if (target.hp <= 0) break;
+      b.events.push({ type: w, p: t.p, x1: t.x, y1: t.y + i * 0.05, x2: target.x, y2: target.y });
+      damage(b, target, d * (1 + 0.55 * (lv - 1)), t.p, w);
+    }
   } else if (w === "ice") {
-    for (const m of list.slice(0, lv + 1)) { m.slow = 2.5; b.events.push({ type: "ice", p: t.p, x1: t.x, y1: t.y, x2: m.x, y2: m.y }); damage(b, m, d, t.p, w); }
+    for (const m of evo ? list : list.slice(0, lv + 1)) { m.slow = Math.max(m.slow || 0, 2.5); b.events.push({ type: "ice", p: t.p, x1: t.x, y1: t.y, x2: m.x, y2: m.y }); damage(b, m, d, t.p, w); }
   }
   return true;
 }
 
 // 前進 dt 秒
 export function step(b, dt) {
-  if (b.state !== "play") return b;
+  if (b.state !== "play" || b.bonus) return b;
   b.t += dt;
   const s = STAGES[b.stage], c = castlePos(b);
   // 出怪：一陣一陣出（有時候一次 2–3 隻），全部出完再出魔王
@@ -386,9 +479,11 @@ export function step(b, dt) {
     m.y += ((c.y - m.y) / d) * v * dt;
   }
   // 砲塔的每一種武器各自射擊
+  const extra = Math.min(dt, b.haste);
+  b.haste -= extra;
   for (const t of b.turrets) {
     for (const w of Object.keys(t.weapons)) {
-      t.cd[w] = (t.cd[w] ?? 0) - dt;
+      t.cd[w] = (t.cd[w] ?? 0) - dt - extra;
       if (t.cd[w] > 0) continue;
       if (fire(b, t, w)) t.cd[w] = 1 / (WEAPONS[w].rate * rateMult(t));
       else t.cd[w] = 0;
@@ -412,22 +507,30 @@ function cards(t) {
     if (!lv) all.push({ id: `new-${w}`, kind: "new", w, title: `學會 ${WEAPONS[w].name}`, desc: WEAPONS[w].desc });
     else if (lv < MAX_WLV) all.push({ id: `up-${w}`, kind: "up", w, title: `${WEAPONS[w].name} 升到 ${lv + 1} 級`, desc: WEAPONS[w].desc });
   }
+  for (const card of all) {
+    if (!card.w) continue;
+    const next = { ...t.weapons, [card.w]: (t.weapons[card.w] || 0) + 1 };
+    card.evolves = WEAPON_IDS.filter(w => !evolution(t.weapons, w) && evolution(next, w));
+  }
   return all;
 }
 // 給 3 張不一樣的卡：一定有一張跟武器有關（學會新武器或武器升級）
 export function makeOffer(t, rng = Math.random) {
   const all = cards(t), weaponCards = all.filter((c) => c.kind === "new" || c.kind === "up"), out = [];
-  if (weaponCards.length) out.push(weaponCards[Math.floor(rng() * weaponCards.length)]);
+  const ready = weaponCards.filter(c => c.evolves.length);
+  const pool = ready.length ? ready : weaponCards;
+  if (pool.length) out.push(pool[Math.floor(rng() * pool.length)]);
   const rest = all.filter((c) => !out.includes(c));
   while (out.length < 3 && rest.length) out.push(rest.splice(Math.floor(rng() * rest.length), 1)[0]);
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
 }
 
-// 玩家答對：放大絕招；每答對 PER_UPGRADE 題得到一次升級
+// 玩家答對：追擊並蓄力；每答對 PER_UPGRADE 題得到一次升級
 export function correct(b, p) {
-  if (b.state !== "play") return b;
+  if (b.state !== "play" || b.bonus) return b;
   const t = b.turrets[p];
+  t.energy = Math.min(ENERGY_MAX, t.energy + 1);
   t.correct++;
   if (!t.charged) {
     t.charged = true;
@@ -449,6 +552,7 @@ export function correct(b, p) {
 
 // 選了一張升級卡
 export function choose(b, p, cardId) {
+  if (b.state !== "play" || b.bonus) return false;
   const t = b.turrets[p], card = t.offer && t.offer.find((c) => c.id === cardId);
   if (!card) return false;
   if (card.kind === "atk") t.atk++;
@@ -464,6 +568,7 @@ export function choose(b, p, cardId) {
 // 進下一關：怪物清空、城堡補 3 顆心，砲塔保留
 export function nextStage(b) {
   b.egg = null;
+  b.bonusPlayed = false; b.bonus = null; b.relay = null;
   b.stage++; b.spawned = 0; b.spawnT = 1.5; b.bossOut = false; b.monsters = []; b.state = "play";
   for (const t of b.turrets) t.charged = !STAGES[b.stage].charge;
   b.castle = Math.min(CASTLE_HP, b.castle + 3);

@@ -3,6 +3,7 @@
 //   直放：上面、下面是答題區（上面倒過來），中間是戰場。
 // 戰場規則在 battle.js，題目在 duo.js。
 import { TYPES, typeOf } from "./duo.js";
+import { BONUSES, ENERGY_MAX, EVOLUTIONS, collectBonus, evolution, relaySeconds, startBonus, ultimate } from "./battle.js";
 import { drawRealm, drawBurst, drawVortex, drawShot, drawWave } from "./castlefx.js";
 import { dragonArt, eggArt, elements } from "./dragonart.js";
 import { DRAGONS, fieldSpeed, dragonKey, setEgg, BATTLE_PACE, CASTLE_HP, STAGES, TEAM_SKILLS, WEAPONS, MAX_WLV, dmgMult, rateMult, castlePos, choose, correct, createBattle, nextStage, step, takeEvents } from "./battle.js";
@@ -32,6 +33,8 @@ function cardFace(c, t) {
   const badge = c.kind === "new" ? '<span class="badge new">★</span>' : '<span class="badge up">▲</span>';
   if (c.w) {
     const next = (t.weapons[c.w] || 0) + 1;
+    if (c.evolves?.length) return `<span class="badge new">✦</span>${icon(c.w, "ico big")}<small>${c.title}</small><b class="evo-name">進化！${EVOLUTIONS[c.evolves[0]].name}</b>`;
+    if (next === MAX_WLV) return `${badge}${icon(c.w, "ico big")}<small>${c.title}</small><b class="evo-name">再學${WEAPONS[EVOLUTIONS[c.w].partner].name}進化</b>`;
     return `${badge}${icon(c.w, "ico big")}${weaponLevel(next)}<small>${c.title}</small>`;
   }
   const multiplier = c.kind === "atk" ? dmgMult : rateMult;
@@ -224,6 +227,7 @@ function start() {
   }));
   G.hatch = $("dHatch").checked;
   G.fx = []; G.timers = []; G.t0 = Date.now(); G.on = true;
+  G.powerStatus = "";
   $("duoPlay").hidden = false;
   $("dPause").disabled = false;
   $("dPause").textContent = "暫停";
@@ -303,7 +307,14 @@ function loop(now) {
     handleEvents(takeEvents(G.b));
     for (const k of [0, 1]) tickSide(k, dt);
     afterStep();
-  }
+    renderPowers();
+    if (startBonus(G.b)) {
+      G.phase = "bonus";
+      G.bonusTime = 8;
+      play("offer");
+      renderBonus();
+    }
+  } else if (G.phase === "bonus") tickBonus(dt);
   draw(dt);
   G.raf = requestAnimationFrame(loop);
 }
@@ -335,10 +346,73 @@ function afterStep() {
         <tbody>${row("擊倒", scores.slice(0, 2).map(s => s.kills))}
         ${row("傷害", scores.slice(0, 2).map(s => Math.round(s.damage * 10) / 10))}
         <tr><th>答對</th><td>${b.turrets[k].correct}</td><td>${b.turrets[1-k].correct}</td></tr></tbody></table>
-        <div>合作出招 ${b.casts} 次・擊倒 ${scores[2].kills} 隻・傷害 ${Math.round(scores[2].damage * 10) / 10}</div>
+        <div>合招 ${b.casts} 次・大絕接力 ${b.combos} 次・合作擊倒 ${scores[2].kills} 隻・傷害 ${Math.round(scores[2].damage * 10) / 10}</div>
         <div class="mbtns"><button class="btn primary" data-act="again">${win ? "再玩一次" : "從這一關再來"}</button><button class="btn" data-act="exit">回去</button></div></div>`);
       q$(k, ".mate").textContent = G.players[1-k].name === G.players[k].name ? "隊友" : G.players[1-k].name;
     }
+  }
+}
+
+/* ---------- 中場驚喜：保留原本的題目、答錯提示和升級倒數 ---------- */
+function renderBonus() {
+  const { id, taps } = G.b.bonus, event = BONUSES[id];
+  for (const k of [0, 1]) {
+    const buttons = Array.from({ length: event.count }, (_, i) => {
+      const done = taps[k].includes(i);
+      return `<button data-bonus="${i}" aria-label="${event.name} ${i+1}" ${done ? "disabled" : ""}>${done ? "✓" : event.icon}</button>`;
+    });
+    showMsg(k, `<div class="bonus-game">
+      <b>${event.name} · <span class="seconds">${Math.ceil(G.bonusTime)}</span> 秒</b>
+      <span>${event.hint}</span><div>${buttons.join("")}</div>
+      <strong role="status"></strong></div>`);
+  }
+  bonusStatus();
+}
+
+function bonusStatus() {
+  const b = G.b, { id, taps } = b.bonus;
+  const total = taps[0].length + taps[1].length;
+  if (total === BONUSES[id].count * 2) G.bonusTime = Math.min(G.bonusTime, 1.3);
+  for (const k of [0, 1]) {
+    let text = "怪物停住了，點一點！";
+    if (total) {
+      if (id === "coins") text = `一起撿了 ${total} 枚 · 能量 ${b.turrets[k].energy}/${ENERGY_MAX}` + (total === 6 ? " ＋護盾" : "");
+      if (id === "heart") text = `城堡 ♥ ${b.castle}/${CASTLE_HP}` + (b.shield ? " ＋護盾" : "");
+      if (id === "rainbow") text = `全隊攻速加倍 ${total * 4} 秒！`;
+    }
+    q$(k, ".bonus-game strong").textContent = text;
+  }
+}
+
+function tickBonus(dt) {
+  G.bonusTime -= dt;
+  if (G.bonusTime > 0) {
+    for (const k of [0, 1]) {
+      const seconds = q$(k, ".seconds"), value = String(Math.ceil(G.bonusTime));
+      if (seconds.textContent !== value) seconds.textContent = value;
+    }
+    return;
+  }
+  G.b.bonus = null;
+  G.phase = "play";
+  for (const k of [0, 1]) { hideMsg(k); renderHearts(k); }
+  renderPowers(); renderTeam();
+}
+
+function renderPowers() {
+  const b = G.b, haste = Math.ceil(b.haste / BATTLE_PACE);
+  const target = b.monsters.some(m => m.hp > 0 && m.y >= 0 && m.y <= b.aspect);
+  const state = [b.stage, haste, target, ...b.turrets.map(t => t.energy), relaySeconds(b, 0), relaySeconds(b, 1)].join();
+  if (state === G.powerStatus) return;
+  G.powerStatus = state;
+  for (const t of b.turrets) {
+    const btn = q$(t.p, ".ultimate"), seconds = relaySeconds(b, t.p);
+    const ready = t.energy === ENERGY_MAX;
+    btn.disabled = !ready || (!target && !seconds);
+    btn.classList.toggle("relay", ready && !!seconds);
+    const label = ready && seconds ? `接力 ${seconds} 秒` : ready && !target ? "等怪出現" : "大絕招";
+    btn.innerHTML = `<b>⚡${label}</b><small>${ready && !btn.disabled ? "點我發射！" : `${"◆".repeat(t.energy)}${"◇".repeat(ENERGY_MAX - t.energy)} ${t.energy}/${ENERGY_MAX}`}</small>`;
+    q$(t.p, ".pstat").textContent = haste ? `🌈 ×2 · ${haste}秒` : t.charged ? `第 ${b.stage + 1} 關` : "⚡答對充能";
   }
 }
 
@@ -376,11 +450,13 @@ function renderTeam() {
 function renderSide(k) {
   const p = G.players[k], t = G.b.turrets[k];
   renderHearts(k);
-  q$(k, ".pstat").textContent = t.charged ? `第 ${G.b.stage + 1} 關` : "⚡答對充能";
+  renderPowers();
   const gear = q$(k, ".gear");
   const compact = Object.keys(t.weapons).length + Number(t.atk > 0) + Number(t.spd > 0) > 6;
   gear.classList.toggle("compact", compact);
   gear.innerHTML = Object.entries(t.weapons).map(([w, lv]) => {
+    const evo = evolution(t.weapons, w);
+    if (evo) return `<span class="chip evolved" title="${evo.name}・${evo.desc}">${icon(w)}<b>✦${compact ? "進化" : evo.name}</b></span>`;
     const level = compact && lv < MAX_WLV ? lv : weaponLevel(lv);
     return `<span class="chip" title="${WEAPONS[w].name} ${lv} 級">${icon(w)}${level}</span>`;
   }).join("")
@@ -454,7 +530,12 @@ function tickSide(k, dt) {
 /* ---------- 特效 ---------- */
 function handleEvents(events) {
   for (const e of events) {
-    if (["pop", "dash", "spark", "portal", "power"].includes(e.type)) {
+    if (e.type === "ultimate") {
+      if (e.combo) G.fx = G.fx.filter(f => f.type !== "ultimate");
+      G.fx.push({ ...e, life: 1, age: 0 });
+      play(e.combo ? "meteor" : "wave");
+      renderPowers(); renderTeam();
+    } else if (["pop", "dash", "spark", "portal", "power"].includes(e.type)) {
       G.fx.push({ ...e, life: e.type === "portal" ? 1.2 : 0.55, age: 0 });
       if (e.type === "portal") play("portal");
       if (e.type === "pop") play("ice");
@@ -490,7 +571,7 @@ function handleEvents(events) {
     else if (e.type === "upgrade") {
       renderSide(e.p); play("upgrade");
       const c = e.card, id = c.kind === "atk" ? "atk" : c.kind === "spd" ? "spd" : c.w;
-      flash(e.p, icon(id, "ico big"));
+      flash(e.p, c.evolves?.length ? `<span class="evo-pop">✦ ${EVOLUTIONS[c.evolves[0]].name}！</span>` : icon(id, "ico big"));
     }
   }
 }
@@ -636,7 +717,21 @@ function draw(dt) {
     const a = Math.max(0, 1 - f.age / f.life);
     const progress = reducedMotion.matches ? 1 : 1 - a;
     ctx.globalAlpha = a;
-    if (["pop","spark","portal","dash","power"].includes(f.type)) {
+    if (f.type === "ultimate") {
+      ctx.save();
+      const r = u * (0.12 + progress * 0.55);
+      for (const p of f.combo ? [0, 1] : [f.p]) {
+        ctx.strokeStyle = COLORS[p]; ctx.lineWidth = u * 0.023;
+        ctx.beginPath(); ctx.arc(cx, cy, r + (f.combo ? p * u * 0.04 : 0), 0, 2 * Math.PI); ctx.stroke();
+        drawBurst(ctx, "power", cx, cy, u * 2, progress, COLORS[p]);
+      }
+      ctx.font = `bold ${Math.max(18 * G.dpr, u * 0.065)}px sans-serif`;
+      ctx.textAlign = "center"; ctx.lineWidth = 5 * G.dpr;
+      const label = f.combo ? "雙星接力！護盾開啟" : "星光大爆發！";
+      ctx.strokeStyle = "#33235B"; ctx.fillStyle = "#FFEB8D";
+      ctx.strokeText(label, cx, cy); ctx.fillText(label, cx, cy);
+      ctx.restore();
+    } else if (["pop","spark","portal","dash","power"].includes(f.type)) {
       const [x,y] = toScreen(f.x, f.y);
       drawBurst(ctx, f.type, x, y, u, progress, COLORS[f.p]);
     } else if (f.type === "bossMove") {
@@ -780,12 +875,25 @@ function stopGame(log = true) {
 function bind() {
   if (bound) return;
   bound = true;
-  $("dWeapons").innerHTML = Object.entries(WEAPONS).map(([id, w]) =>
-    `<div>${icon(id)}<b>${w.name}</b><small>${w.desc}</small></div>`).join("");
+  $("dWeapons").innerHTML = Object.entries(WEAPONS).map(([id, w]) => {
+    const evo = EVOLUTIONS[id];
+    return `<div>${icon(id)}<b>${w.name}</b><small>${w.desc}</small>
+      <small class="recipe">＋${WEAPONS[evo.partner].name} → ✦ ${evo.name}<br>${evo.desc}</small></div>`;
+  }).join("");
   for (const i of [0, 1]) {
     $(`dName${i}`).onchange = (ev) => { setup[i].name = ev.target.value; setup[i].type = ""; renderSetup(); };
     $(`dType${i}`).addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) { setup[i].type = b.dataset.v; renderSetup(); } });
     pane(i).addEventListener("click", (ev) => {
+      const bonus = ev.target.closest("[data-bonus]");
+      if (bonus && G.phase === "bonus" && collectBonus(G.b, i, +bonus.dataset.bonus)) {
+        bonus.disabled = true; bonus.textContent = "✓";
+        play("correct"); bonusStatus();
+        return;
+      }
+      if (ev.target.closest(".ultimate") && G.phase === "play") {
+        if (ultimate(G.b, i)) handleEvents(takeEvents(G.b));
+        return;
+      }
       const egg = ev.target.closest("[data-egg]");
       if (egg) return pickEgg(i, egg.dataset.egg);
       const c = ev.target.closest(".choices button");
@@ -814,9 +922,10 @@ function bind() {
   $("dPause").onclick = () => {
     if (!G.on) return;
     if (G.phase === "pause") {
-      G.phase = "play"; $("dPause").textContent = "暫停"; startMusic();
-      for (const k of [0, 1]) hideMsg(k);
-    } else if (G.phase === "play") {
+      G.phase = G.b.bonus ? "bonus" : "play"; $("dPause").textContent = "暫停"; startMusic();
+      if (G.b.bonus) renderBonus();
+      else for (const k of [0, 1]) hideMsg(k);
+    } else if (G.phase === "play" || G.phase === "bonus") {
       G.phase = "pause"; $("dPause").textContent = "繼續"; stopMusic();
       for (const k of [0, 1]) showMsg(k, "<b>暫停中</b><span>按中間的「繼續」接著玩。</span>");
     }
