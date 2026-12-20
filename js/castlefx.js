@@ -12,7 +12,43 @@ export function drawRealm(ctx, realm, w, h, time) {
   shade.addColorStop(0,"rgba(255,255,255,.16)");
   shade.addColorStop(1,"rgba(47,23,86,.22)");
   ctx.fillStyle=shade; ctx.fillRect(0,0,w,h);
-  if (realm === "puffer") {
+  if (realm === "cactus") {
+    for (let i = 0; i < 6; i++) {
+      const y = h * i / 5;
+      ctx.beginPath(); ctx.moveTo(0, y);
+      ctx.bezierCurveTo(w * 0.36, y - u * 0.24, w * 0.65, y + u * 0.2, w, y);
+      ctx.strokeStyle = "rgba(190,94,38,.16)"; ctx.lineWidth = u * 0.08; ctx.stroke();
+      ctx.strokeStyle = "#FFE9B0"; ctx.lineWidth = u * 0.005; ctx.stroke();
+    }
+  } else if (realm === "jelly") {
+    for (let i = 0; i < 7; i++) {
+      const x = w * (i + 0.5) / 7 + Math.cos(time * 0.6 + i) * u * 0.04;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + u * 0.08, 0);
+      ctx.lineTo(x - u * 0.17, h); ctx.lineTo(x - u * 0.4, h);
+      ctx.fillStyle = "rgba(146,247,255,.12)"; ctx.fill();
+    }
+    ctx.strokeStyle = "#A3ECFF"; ctx.lineWidth = u * 0.003;
+    for (let i = 0; i < 22; i++) circle(ctx, w * ((i * 0.618) % 1), h * (1 - (time * 0.06 + i * 0.37) % 1), u * (0.006 + i % 3 * 0.005));
+  } else if (realm === "acorn") {
+    for (let i = 0; i < 30; i++) {
+      const x = w * (i % 2 ? 0.92 : 0.08) + u * Math.sin(i * 2.41 + time * 0.3) * 0.08;
+      const y = h * ((i * 0.37 + time * 0.025) % 1);
+      ctx.beginPath(); ctx.ellipse(x, y, u * 0.04, u * 0.018, i + time * 0.3, 0, tau);
+      ctx.fillStyle = ["#E99959", "#FFE78A", "#86A464"][i % 3]; ctx.fill();
+      ctx.strokeStyle = "#AD8045"; ctx.lineWidth = u * 0.003; ctx.stroke();
+    }
+  } else if (realm === "cog") {
+    for (let i = 0; i < 6; i++) {
+      ctx.save(); ctx.translate(w * (i % 2 ? 0.93 : 0.07), h * (0.07 + i * 0.17));
+      ctx.rotate((i % 2 ? 1 : -1) * time * 0.25);
+      ctx.strokeStyle = "rgba(255,222,162,.42)"; ctx.lineWidth = u * 0.018;
+      circle(ctx, 0, 0, u * 0.1); circle(ctx, 0, 0, u * 0.03);
+      for (let j = 0; j < 12; j++) {
+        ctx.rotate(tau / 12); ctx.beginPath(); ctx.moveTo(0, u * (j % 3 ? 0.1 : 0.03)); ctx.lineTo(0, u * 0.126); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (realm === "puffer") {
     // 水草、細沙和氣泡
     for (let i=0; i<22; i++) {
       const x = i*w/21;
@@ -87,6 +123,94 @@ export function drawBurst(ctx, kind, x, y, u, p, color) {
       if (kind==="dash") {ctx.lineTo(r*0.82,u*0.009);ctx.lineTo(r*0.72,-u*0.007);}
       ctx.lineTo(r*1.16,0);ctx.stroke();
     }
+  }
+  ctx.restore();
+}
+
+export function drawWave(ctx, x, y, u, radius) {
+  ctx.save();
+  ctx.strokeStyle = "#6842A3"; ctx.lineWidth = u * 0.014;
+  circle(ctx, x, y, radius);
+  ctx.strokeStyle = "#F2D9FF"; ctx.lineWidth = u * 0.005;
+  circle(ctx, x, y, radius);
+  ctx.setLineDash([u * 0.034, u * 0.018]);
+  circle(ctx, x, y, radius * 0.8);
+  ctx.restore();
+}
+
+// 以砲塔為原點，朝目標畫出招式，直放、橫放都能沿著射擊方向移動。
+export function drawShot(ctx, f, x1, y1, x2, y2, u, progress, color) {
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  const travel = Math.min(1, progress * 1.5);
+  const x = length * travel;
+  ctx.save();
+  ctx.translate(x1, y1);
+  ctx.rotate(Math.atan2(y2 - y1, x2 - x1));
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineWidth = u * 0.006;
+  if (f.type === "arrow") {
+    const tail = x - u * 0.063;
+    ctx.beginPath(); ctx.moveTo(tail, 0); ctx.lineTo(x, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x - u * 0.024, u * 0.014);
+    ctx.lineTo(x - u * 0.024, -u * 0.014); ctx.fill();
+    ctx.strokeStyle = "#FFF4C2"; ctx.beginPath();
+    ctx.moveTo(tail, -u * 0.01); ctx.lineTo(tail + u * 0.013, 0); ctx.lineTo(tail, u * 0.01); ctx.stroke();
+  } else if (f.type === "bomb") {
+    const flight = Math.min(1, progress * 2.5);
+    const rise = -Math.sin(Math.PI * flight) * u * 0.11;
+    if (flight < 1) {
+      circle(ctx, length * flight, rise, u * 0.026, "#48374D");
+      circle(ctx, length * flight - u * 0.02, rise - u * 0.017, u * 0.012, "#FFD93D");
+    } else {
+      const radius = f.r * u * (progress - 0.4) / 0.6;
+      ctx.lineWidth = u * 0.013;
+      circle(ctx, length, 0, radius, "rgba(255,159,33,.23)");
+      circle(ctx, length, 0, radius);
+      drawBurst(ctx, "spark", length, 0, u, progress, "#FFDA55");
+    }
+  } else if (f.type === "vine") {
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    for (let i = 1; i <= 24; i++) ctx.lineTo(x * i / 24, Math.sin(i * Math.PI / 4) * u * 0.017);
+    ctx.lineWidth = u * 0.011; ctx.stroke();
+    for (let i = 1; i <= 4; i++) {
+      const side = i % 2 ? 1 : -1;
+      ctx.beginPath(); ctx.ellipse(x * i / 4, side * u * 0.016, u * 0.023, u * 0.01, side * 0.85, 0, tau);
+      ctx.fillStyle = "#AEED54"; ctx.fill(); ctx.lineWidth = u * 0.004; ctx.stroke();
+    }
+  } else if (f.type === "star") {
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    for (let i = 1; i <= 16; i++) ctx.lineTo(x * i / 16, -Math.sin(Math.PI * travel * i / 16) * u * 0.085);
+    ctx.lineWidth = u * 0.012; ctx.stroke();
+    ctx.translate(x, -Math.sin(Math.PI * travel) * u * 0.085);
+    ctx.rotate(progress * tau); ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = u * (i % 2 ? 0.019 : 0.042);
+      ctx.lineTo(Math.cos(i * tau / 10) * r, Math.sin(i * tau / 10) * r);
+    }
+    ctx.closePath(); ctx.fillStyle = "#FFED65"; ctx.fill(); ctx.lineWidth = u * 0.005; ctx.stroke();
+  } else if (f.type === "ice") {
+    ctx.beginPath(); ctx.moveTo(Math.max(0, x - u * 0.13), 0); ctx.lineTo(x, 0); ctx.stroke();
+    ctx.translate(x, 0); ctx.strokeStyle = "#1778AF"; ctx.fillStyle = "#D1F9FF";
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate(tau / 6); ctx.beginPath(); ctx.moveTo(-u * 0.036, 0);
+      ctx.lineTo(0, -u * 0.009); ctx.lineTo(u * 0.036, 0); ctx.lineTo(0, u * 0.009);
+      ctx.closePath(); ctx.lineWidth = u * 0.003; ctx.stroke(); ctx.fill();
+    }
+  } else {
+    const laser = f.type === "laser", bolt = f.type === "bolt";
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    if (bolt) {
+      const amplitude = Math.min(u * 0.022, length / 5);
+      for (let i = 1; i < 6; i++) ctx.lineTo(length * i / 6, (i % 2 ? -1 : 1) * amplitude);
+    }
+    ctx.lineTo(length, 0);
+    if (laser) {
+      ctx.lineWidth = f.width * 2 * u; ctx.strokeStyle = "rgba(249,49,78,.15)"; ctx.stroke();
+    }
+    ctx.strokeStyle = color; ctx.lineWidth = u * (laser ? 0.021 : bolt ? 0.013 : 0.018); ctx.stroke();
+    ctx.strokeStyle = "#FFFBE5"; ctx.lineWidth *= 0.38; ctx.stroke();
+    if (f.type === "special") drawBurst(ctx, "power", length, 0, u, progress, color);
   }
   ctx.restore();
 }

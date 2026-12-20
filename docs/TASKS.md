@@ -129,3 +129,9 @@
 ## 一起守城堡・雙人孵龍
 - ✅ Codex 完成（`codex/castle-hatchlings`）雙人選元素、合作答題孵龍、六種龍息與圖鑑，保留經典模式。
 - ✅ Codex 完成（[PR #34](https://github.com/KevinLee300/soroban/pull/34)）延伸至第 12 關，增添怪物能力、場景、合招與戰鬥特效。
+
+- ✅ Codex 完成（`codex/castle-upgrade-labels`）升級預覽、雙人結算與第 10、11 關新怪物。
+
+- ✅ Codex 完成（`codex/castle-four-realms`）第 13–16 關、四位專屬魔王、三種新武器與招式特效。
+
+- ✅ Codex 完成（`codex/castle-combo-events`）守城堡主動大絕招、三種隨機事件和八種武器進化。
