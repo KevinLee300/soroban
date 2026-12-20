@@ -14,11 +14,13 @@ export const STAGES = [
   { monster: "crystal", name: "水晶洞窟", guests: ["rock", "ghost"], ground: "#C7CBE5", count: 50, hp: 38, speed: 0.065, every: 0.58, boss: 560, gear: 5 },
   { monster: "bee", name: "蜂蜜山谷", guests: ["mushroom", "crystal"], ground: "#F1DCA1", count: 56, hp: 44, speed: 0.073, every: 0.54, boss: 700, gear: 6 },
   { monster: "puffer", name: "泡泡海灣", hint: "泡泡能擋第一擊，快用連射！", guests: ["bee", "ghost"], ground: "#89DEE1", count: 52, hp: 48, speed: 0.066, every: 0.58, boss: 830, gear: 5, charge: true },
-  { monster: "owl", name: "雷鳴雲城", hint: "看見黃圈就要衝刺了，冰封牠！", guests: ["bat", "puffer"], ground: "#B4BDF4", count: 56, hp: 55, speed: 0.068, every: 0.55, boss: 940, gear: 6, charge: true },
-  { monster: "ember", name: "熔岩火山", hint: "火團會分裂，用衝擊波一起打！", guests: ["rock", "mushroom"], ground: "#FFC59E", count: 48, hp: 58, speed: 0.063, every: 0.62, boss: 1060, gear: 6, charge: true },
+  { monster: "owl", name: "雷鳴雲城", hint: "黃圈會衝刺，飛毛兔半血會加速！", guests: ["hare", "puffer"], ground: "#B4BDF4", count: 56, hp: 55, speed: 0.068, every: 0.55, boss: 940, gear: 6, charge: true },
+  { monster: "ember", name: "熔岩火山", hint: "火團會分裂，盾甲蟹能擋兩下！", guests: ["crab", "mushroom"], ground: "#FFC59E", count: 48, hp: 58, speed: 0.063, every: 0.62, boss: 1060, gear: 6, charge: true },
   { monster: "moon", name: "月蝕星宮", hint: "魔王半血會召喚援軍，準備合招！", guests: ["owl", "ember"], ground: "#43377D", count: 60, hp: 65, speed: 0.069, every: 0.54, boss: 1350, gear: 7, charge: true },
 ];
 const TRAITS = {
+  hare: { speed: 1.05, hp: 0.85 },
+  crab: { speed: 0.8, hp: 1.25 },
   bat: { speed: 1.25, hp: 0.75 },
   ghost: { speed: 1.1, hp: 0.9 },
   rock: { speed: 0.75, hp: 1.45 },
@@ -127,6 +129,8 @@ export function createBattle({ aspect = 1, stage = 0, rng = Math.random, skill =
   return {
     aspect, rng, stage, t: 0, castle: CASTLE_HP, monsters: [], nextId: 1, spawned: 0, spawnT: 1, bossOut: false,
     state: "play", // play 進行中、clear 這關打完、win 全部打完、lose 城堡被打倒
+    // 前兩欄是個人，最後一欄是合招和龍息。換關時繼續累計。
+    scores: Array.from({ length: 3 }, () => ({ damage: 0, kills: 0 })),
     turrets, skill, egg: null, stars: [false, false], shield: false, casts: 0,
     events: [],
   };
@@ -147,7 +151,8 @@ function spawn(b, boss = false) {
   const hp = boss ? s.boss : Math.round(s.hp * (traits?.hp ?? 1));
   b.monsters.push({
     id: b.nextId++, kind, boss, x, y: top ? -margin : b.aspect + margin,
-    bubble: kind === "puffer",
+    bubble: kind === "puffer" || kind === "crab",
+    extraShell: kind === "crab",
     hp, max: hp, speed: s.speed * (boss ? 0.55 : 0.85 + b.rng() * 0.3) * (traits?.speed ?? 1), wob: b.rng() * 6, slow: 0,
   });
   b.events.push({ type: "spawn", boss });
@@ -179,11 +184,20 @@ function reinforcements(b, m, eclipse) {
 function damage(b, m, dmg, by, weapon) {
   if (m.hp <= 0) return;
   if (m.bubble) {
-    m.bubble = false;
+    m.bubble = !!m.extraShell;
+    m.extraShell = false;
     b.events.push({ type:"pop", x:m.x, y:m.y });
     return;
   }
+  const score = b.scores[by ?? 2];
+  score.damage += Math.min(m.hp, dmg);
   m.hp -= dmg;
+  if (m.hp <= 0) score.kills++;
+  if (m.kind === "hare" && m.hp > 0 && m.hp <= m.max / 2 && !m.sprinting) {
+    m.sprinting = true;
+    m.speed *= 1.6;
+    b.events.push({ type: "dash", x: m.x, y: m.y });
+  }
   if (m.kind === "ember" && !m.small && m.hp <= 0) reinforcements(b, m, false);
   if (m.kind === "moon" && m.boss && !m.summoned && m.hp <= m.max / 2) {
     m.summoned = true;

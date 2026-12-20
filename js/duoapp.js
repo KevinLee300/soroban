@@ -5,7 +5,7 @@
 import { TYPES, typeOf } from "./duo.js";
 import { drawRealm, drawBurst, drawVortex } from "./castlefx.js";
 import { dragonArt, eggArt, elements } from "./dragonart.js";
-import { DRAGONS, fieldSpeed, dragonKey, setEgg, BATTLE_PACE, CASTLE_HP, STAGES, TEAM_SKILLS, WEAPONS, castlePos, choose, correct, createBattle, nextStage, step, takeEvents } from "./battle.js";
+import { DRAGONS, fieldSpeed, dragonKey, setEgg, BATTLE_PACE, CASTLE_HP, STAGES, TEAM_SKILLS, WEAPONS, MAX_WLV, dmgMult, rateMult, castlePos, choose, correct, createBattle, nextStage, step, takeEvents } from "./battle.js";
 import { activeProfile, loadDuo, loadGrade, loadProfiles, logSessionAs, saveDuo } from "./storage.js";
 import { play, setSoundOn, soundOn, startMusic, stopMusic, unlock } from "./sfx.js";
 
@@ -20,13 +20,23 @@ const ICON = {
   ice: `<g stroke="#29B6F6" stroke-width="3.5" stroke-linecap="round"><path d="M24 4v40M7 14l34 20M7 34l34-20"/><path d="M24 4l-5 5M24 4l5 5M24 44l-5-5M24 44l5-5M7 14l2 7M7 14l7-2M41 34l-2-7M41 34l-7 2M7 34l7 2M7 34l2-7M41 14l-7-2M41 14l-2 7"/></g>`,
 };
 const icon = (id, cls = "ico") => `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true">${ICON[id]}</svg>`;
-const dots = (n, max = 5) => `<span class="dots" aria-label="${n} 級">${"●".repeat(Math.min(n, max))}<span class="off">${"●".repeat(Math.max(0, max - n))}</span></span>`;
-// 一張升級卡的圖示：哪一種升級＋升級後是幾級。新武器有星星，升級有向上的箭頭
+function weaponLevel(level) {
+  if (level >= MAX_WLV) return '<b aria-label="已滿級">👑 MAX</b>';
+  return `<span class="dots" aria-label="${level} 級">${"●".repeat(level)}<span class="off">${"●".repeat(MAX_WLV - level)}</span></span>`;
+}
+
 function cardFace(c, t) {
-  const id = c.kind === "atk" ? "atk" : c.kind === "spd" ? "spd" : c.w;
-  const next = c.kind === "atk" ? t.atk + 1 : c.kind === "spd" ? t.spd + 1 : c.kind === "new" ? 1 : t.weapons[c.w] + 1;
-  const badge = c.kind === "new" ? `<span class="badge new">★</span>` : `<span class="badge up">▲</span>`;
-  return `${badge}${icon(id, "ico big")}${dots(next)}<small>${c.title}</small>`;
+  const badge = c.kind === "new" ? '<span class="badge new">★</span>' : '<span class="badge up">▲</span>';
+  if (c.w) {
+    const next = (t.weapons[c.w] || 0) + 1;
+    return `${badge}${icon(c.w, "ico big")}${weaponLevel(next)}<small>${c.title}</small>`;
+  }
+  const multiplier = c.kind === "atk" ? dmgMult : rateMult;
+  const next = t[c.kind] + 1;
+  const before = Math.round(multiplier(t) * 100);
+  const after = Math.round(multiplier({ ...t, [c.kind]: next }) * 100);
+  return `${badge}${icon(c.kind, "ico big")}<small>${c.kind === "atk" ? "攻擊力" : "攻速"} Lv.${next}</small>
+    <b class="boost-preview">${before}% → ${after}%</b>`;
 }
 
 const $ = (id) => document.getElementById(id);
@@ -44,6 +54,17 @@ const G = { on: false, b: null, raf: 0, last: 0, timers: [], players: [], fx: []
 const EYES = (y = 44, dx = 14, cx = 60) => `<ellipse cx="${cx - dx}" cy="${y}" rx="6" ry="7.5" fill="#fff"/><ellipse cx="${cx + dx}" cy="${y}" rx="6" ry="7.5" fill="#fff"/><circle cx="${cx - dx + 1}" cy="${y + 1.5}" r="3.6" fill="#2B1B17"/><circle cx="${cx + dx + 1}" cy="${y + 1.5}" r="3.6" fill="#2B1B17"/><circle cx="${cx - dx + 2.4}" cy="${y}" r="1.2" fill="#fff"/><circle cx="${cx + dx + 2.4}" cy="${y}" r="1.2" fill="#fff"/>`;
 const MOUTH = (y = 60, cx = 60) => `<path d="M${cx - 8} ${y}q8 7 16 0" fill="none" stroke="#2B1B17" stroke-width="3" stroke-linecap="round"/>`;
 const ART = {
+  hare: `<g stroke="#713754" stroke-width="4" fill="#FFF3EF">
+    <ellipse cx="40" cy="32" rx="13" ry="30" transform="rotate(-18 40 32)"/>
+    <ellipse cx="80" cy="32" rx="13" ry="30" transform="rotate(18 80 32)"/>
+    <path stroke="#F28FA6" stroke-width="7" stroke-linecap="round" d="M35 16l8 20m42-20-8 20"/>
+    <ellipse cx="60" cy="63" rx="43" ry="31"/><circle cx="43" cy="60" r="5" fill="#462640"/><circle cx="77" cy="60" r="5" fill="#462640"/>
+    <path d="M52 74q8 8 16 0M31 45l18 6m40-6-18 6" fill="none"/></g>`,
+  crab: `<g fill="#F37442" stroke="#763446" stroke-width="4" stroke-linejoin="round">
+    <path d="M34 62L11 80m30-9L26 93m60-31 23 18M79 71l15 22" stroke-width="8"/>
+    <path d="M29 59Q-6 46 9 15l12 16 8-21q21 22 0 49m62 0q35-13 20-44L99 31l-8-21Q70 32 91 59"/>
+    <ellipse cx="60" cy="60" rx="38" ry="27"/><circle cx="47" cy="40" r="6"/><circle cx="73" cy="40" r="6"/>
+    <path fill="#79D5DF" d="M60 51l24 7q0 25-24 37Q36 83 36 58Z"/><path stroke="#FFF" d="M60 59v24M49 69h22"/></g>`,
   puffer: `<g stroke="#215977" stroke-width="3" stroke-linejoin="round"><path d="M36 49Q4 19 12 61L6 72Q21 82 36 64M84 49Q116 19 108 61L114 72Q99 82 84 64" fill="#FFBC42"/><path d="M32 31L26 16L44 22L56 6L68 21L86 12L85 35" fill="#5ED7DA"/><ellipse cx="60" cy="55" rx="39" ry="36" fill="#38C6CF"/></g><ellipse cx="60" cy="69" rx="32" ry="20" fill="#FFF8CD"/><path d="M36 34L39 30M46 30L49 27" stroke="white" stroke-width="5" stroke-linecap="round"/>${EYES(50,16)}<ellipse cx="60" cy="65" rx="8" ry="6" fill="#612E47" stroke="#FF9363" stroke-width="4"/>`,
   owl: `<g stroke="#393165" stroke-width="3.2" stroke-linejoin="round"><path d="M39 55L4 29L14 58L8 56L35 81M81 55L116 29L106 58L112 56L85 81" fill="#8B77E4"/><path d="M25 13L48 25H72L95 13L90 39Q108 89 60 92Q12 89 30 39Z" fill="#6B55C1"/><path d="M55 21L68 5L65 18L75 16L58 36L61 22Z" fill="#FFE044"/></g><path d="M60 43C28 15 9 70 60 78C111 70 92 15 60 43" fill="#E4EAFF"/>${EYES(51,15)}<path d="M51 59L60 71L69 59Z" fill="#FFBD32" stroke="#553054" stroke-width="2"/>`,
   ember: `<path d="M54 92Q9 88 23 37L38 51Q30 25 62 5Q58 29 79 37L87 22Q121 91 65 93Z" fill="#FF633B" stroke="#8A2C39" stroke-width="3.5" stroke-linejoin="round"/><path d="M60 89Q24 86 38 60L47 65Q45 49 64 33Q63 53 82 54Q100 84 60 89" fill="#FFDA52"/>${EYES(63,13)}${MOUTH(75)}`,
@@ -260,11 +281,21 @@ function afterStep() {
     if (win) { const d = loadDuo(); d.best = STAGES.length; saveDuo(d); }
     finishLog();
     for (const k of [0, 1]) {
-      const me = b.turrets[k], other = b.turrets[1 - k];
-      showMsg(k, `<b>${win ? `${STAGES.length} 關全部守住了！` : "城堡被攻破了…"}</b><span>${win ? "你們是最強的搭檔！" : `打到第 ${b.stage + 1} 關。下次可以從第 ${b.stage + 1} 關開始，再試一次！`}</span>
-        <p class="msum">你答對 <b>${me.correct}</b> 題，<span class="mate"></span>答對 <b>${other.correct}</b> 題。一起出招 <b>${b.casts}</b> 次！</p>
-        <div class="mbtns"><button class="btn primary" data-act="again">${win ? "再玩一次" : "從這一關再來"}</button><button class="btn" data-act="exit">回去</button></div>`);
-      q$(k, ".mate").textContent = G.players[1 - k].name;
+      const scores = b.scores;
+      const row = (label, values) => {
+        const tied = values[0] === values[1];
+        const cell = p => !tied && values[p] > values[1-p] ? `<strong>👑 ${values[p]}</strong>` : values[p];
+        return `<tr><th>${label}${tied ? "（平手）" : ""}</th><td>${cell(k)}</td><td>${cell(1-k)}</td></tr>`;
+      };
+      showMsg(k, `<div class="battle-result">
+        <b>${win ? "守住最後一關了！" : "守到第 " + (b.stage + 1) + " 關！"}</b>
+        <table><thead><tr><th>本局戰績</th><th>你</th><th class="mate"></th></tr></thead>
+        <tbody>${row("擊倒", scores.slice(0, 2).map(s => s.kills))}
+        ${row("傷害", scores.slice(0, 2).map(s => Math.round(s.damage * 10) / 10))}
+        <tr><th>答對</th><td>${b.turrets[k].correct}</td><td>${b.turrets[1-k].correct}</td></tr></tbody></table>
+        <div>合作出招 ${b.casts} 次・擊倒 ${scores[2].kills} 隻・傷害 ${Math.round(scores[2].damage * 10) / 10}</div>
+        <div class="mbtns"><button class="btn primary" data-act="again">${win ? "再玩一次" : "從這一關再來"}</button><button class="btn" data-act="exit">回去</button></div></div>`);
+      q$(k, ".mate").textContent = G.players[1-k].name === G.players[k].name ? "隊友" : G.players[1-k].name;
     }
   }
 }
@@ -304,13 +335,13 @@ function renderSide(k) {
   const p = G.players[k], t = G.b.turrets[k];
   renderHearts(k);
   q$(k, ".pstat").textContent = t.charged ? `第 ${G.b.stage + 1} 關` : "⚡答對充能";
-  q$(k, ".gear").innerHTML = Object.entries(t.weapons).map(([w, lv]) => `<span class="chip" title="${WEAPONS[w].name}">${icon(w)}${dots(lv)}</span>`).join("")
-    + (t.atk ? `<span class="chip" title="攻擊力">${icon("atk")}${dots(t.atk)}</span>` : "") + (t.spd ? `<span class="chip" title="攻擊速度">${icon("spd")}${dots(t.spd)}</span>` : "");
+  q$(k, ".gear").innerHTML = Object.entries(t.weapons).map(([w, lv]) => `<span class="chip" title="${WEAPONS[w].name}">${icon(w)}${weaponLevel(lv)}</span>`).join("")
+    + (t.atk ? `<span class="chip" title="攻擊力">${icon("atk")}Lv.${t.atk}</span>` : "") + (t.spd ? `<span class="chip" title="攻擊速度">${icon("spd")}Lv.${t.spd}</span>` : "");
   const offer = p.wait > 0 ? null : t.offer;
   q$(k, ".cards").hidden = !offer;
   q$(k, ".quiz").hidden = !!offer;
   if (offer) {
-    q$(k, ".cards").innerHTML = `<b class="ctitle">▲ ▲ ▲</b><div>${offer.map((c) => `<button class="card k-${c.kind}" data-card="${c.id}" aria-label="${c.title}">${cardFace(c, t)}</button>`).join("")}</div>`;
+    q$(k, ".cards").innerHTML = `<div>${offer.map((c) => `<button class="card k-${c.kind}" data-card="${c.id}">${cardFace(c, t)}</button>`).join("")}</div>`;
     return;
   }
   const { q, misses } = p, solved = misses.length === 2, watch = p.wait > 0 && !solved;

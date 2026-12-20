@@ -1076,3 +1076,19 @@ button.flower-cell { background: var(--t4); }
   .msg .mmon svg { width:54px; height:44px; }
   .dpane .msg > b { font-size:19px; }
 }
+
+/* 守城堡：升級預覽與本局結算 */
+.dpane .dots { display: inline; letter-spacing: 0; }
+.dpane .card { padding: 4px 2px; min-width: 0; }
+.dpane .card .ico.big { width: clamp(32px, 16cqmin, 66px); height: clamp(32px, 16cqmin, 66px); }
+.boost-preview { font: 600 clamp(12px, 5cqmin, 17px)/1.2 var(--f-num); color: var(--ink); }
+.dpane .gear { max-height: 100%; overflow-y: auto; }
+.dpane .gear .chip { font-size: 12px; padding: 1px 4px; }
+.dpane .msg:has(.battle-result) { background: var(--panel); overflow: auto; padding: 4px; justify-content: flex-start; }
+.battle-result { margin: auto; width: min(100%, 500px); font-size: clamp(12px, 5.6cqmin, 18px); line-height: 1.35; }
+.battle-result > b { font: 1.25em var(--f-display); }
+.battle-result table { width: 100%; table-layout: fixed; border-spacing: 3px; }
+.battle-result th, .battle-result td { background: var(--bg); border-radius: 6px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.battle-result strong { display: block; background: var(--plus-soft); color: var(--plus); }
+.battle-result .mbtns { margin-top: 4px; justify-content: center; }
+.battle-result .btn { padding: 5px 10px; min-height: 42px; }

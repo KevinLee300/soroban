@@ -310,3 +310,40 @@ test("平板橫向直接從第九到十二關開局，掛機無法過關，雙�
     assert.equal(play(9,6,stage,stage,null,1.85).state,"win");
   }
 });
+
+test("本局戰績只計實際扣血，破泡泡不計，換關保留，重玩歸零", () => {
+  const b = B.createBattle();
+  b.monsters = [{ ...monster(1, 0.1), bubble: true, hp: 2 }];
+  B.correct(b, 0);
+  assert.equal(b.scores[0].damage, 0);
+  B.correct(b, 0);
+  B.nextStage(b);
+  assert.deepEqual(b.scores[0], { damage: 2, kills: 1 });
+  assert.deepEqual(B.createBattle().scores[0], { damage: 0, kills: 0 });
+});
+
+test("兩人先後打同一隻怪，合招收尾時單獨計分", () => {
+  const b = B.createBattle();
+  b.monsters = [{ ...monster(1, 0.1), hp: 10 }];
+  B.correct(b, 0);
+  B.correct(b, 1);
+  assert.deepEqual(b.scores, [
+    { damage: 4, kills: 0 }, { damage: 4, kills: 0 }, { damage: 2, kills: 1 }
+  ]);
+});
+
+test("飛毛兔只加速一次，盾甲蟹擋兩下才開始扣血", () => {
+  const b = B.createBattle();
+  const hare = { ...monster(1, 0.2), kind: "hare", hp: 21 };
+  b.monsters = [hare];
+  B.correct(b, 0);
+  B.correct(b, 0);
+  assert.equal(hare.speed, 0.06 * 1.6);
+  const crab = { ...monster(2, 0.2), kind: "crab", bubble: true, extraShell: true };
+  b.monsters = [crab];
+  B.correct(b, 0);
+  B.correct(b, 0);
+  assert.equal(crab.hp, 40);
+  B.correct(b, 0);
+  assert.equal(crab.hp, 36);
+});

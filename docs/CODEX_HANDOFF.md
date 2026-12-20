@@ -470,3 +470,9 @@
 ### 2026-12-18　一起守城堡正式發布
 
 家長確認正式發布 [PR #34](https://github.com/KevinLee300/soroban/pull/34)。[正式遊戲入口](https://kevinlee300.github.io/soroban/#duo) 沿用裝置進度逐關解鎖，雙人孵龍預設開啟，雙星旋風可在「一起選合招」選用。程式版本為 `a149e57`，通過 101 項測試。發布時僅追加本紀錄，合併至 main 後由 [GitHub Pages](https://github.com/KevinLee300/soroban/deployments) 部署。試玩檔的全關開放與預選第九關設定未帶進正式網站。
+
+## 2026-12-20　一起守城堡升級與結算
+- js/duoapp.js、css/style.css 顯示武器滿級、攻擊與攻速實際等級、倍率預覽，並在勝敗結算顯示兩人的擊倒、傷害、答對數和合作戰績。
+- js/battle.js 依實際扣血累計，合招及龍息獨立計分。第 10、11 關加入飛毛兔及盾甲蟹。tests/battle.test.js 涵蓋破盾、溢傷、合作、換關與重玩。
+- 104 項測試通過。Edge 模擬 400px 直式與 1024px 橫式，驗證升級預覽、平手、勝敗與重玩歸零。戰績僅限本局，傷害顯示到小數一位。
+- 分支 codex/castle-upgrade-labels。
