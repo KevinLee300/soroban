@@ -131,3 +131,5 @@
 - ✅ Codex 完成（[PR #34](https://github.com/KevinLee300/soroban/pull/34)）延伸至第 12 關，增添怪物能力、場景、合招與戰鬥特效。
 
 - ✅ Codex 完成（`codex/castle-upgrade-labels`）升級預覽、雙人結算與第 10、11 關新怪物。
+
+- 🔨 進行中：Codex，守城堡第 13–16 關、武器與招式特效。
