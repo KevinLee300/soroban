@@ -60,22 +60,22 @@ function play(gapA, gapB, seed, stage = 0, dragon = null, aspect = 0.75) {
   return b;
 }
 
-test("平衡：不答題守不住；兩個人一起答題可以打完全 12 關", () => {
+test("平衡：不答題守不住；兩個人一起答題可以打完全 16 關", () => {
   for (const seed of [1, 2, 3, 4, 5]) {
     const idle = play(0, 0, seed);
     assert.equal(idle.state, "lose");
     assert.ok(idle.stage <= 1, "不答題最多撐到第 2 關");
     const team = play(9, 6, seed);
     assert.equal(team.state, "win", `seed ${seed}：中班 9 秒＋小二 6 秒一題應該要贏`);
-    assert.equal(team.stage, 11);
+    assert.equal(team.stage, 15);
   }
   // 只有一個人答題：有時候會輸（要合作）
   const solo = [1, 2, 3, 4, 5, 6].map((seed) => play(0, 5, seed).state);
   assert.ok(solo.includes("lose"), `只有一個人答題都贏了：${solo}`);
 });
 
-test("第 6–12 關有不同的怪物，主怪會成為魔王，且可以直接開始", () => {
-  assert.equal(new Set(B.STAGES.map(({ monster }) => monster)).size, 12);
+test("第 6–16 關有不同的怪物和指定魔王，且可以直接開始", () => {
+  assert.equal(new Set(B.STAGES.map(({ monster }) => monster)).size, 16);
   for (let stage = 5; stage < B.STAGES.length; stage++) {
     const b = B.createBattle({ stage, aspect: 0.75, rng: seeded(stage) });
     const st = B.STAGES[stage];
@@ -85,7 +85,7 @@ test("第 6–12 關有不同的怪物，主怪會成為魔王，且可以直接
     b.spawned = st.count;
     b.spawnT = 0;
     B.step(b, 0.05);
-    assert.equal(b.monsters.find(({ boss }) => boss)?.kind, st.monster);
+    assert.equal(b.monsters.find(({ boss }) => boss)?.kind, st.bossKind ?? st.monster);
     assert.equal(play(9, 6, stage, stage).state, "win", `從第 ${stage + 1} 關也可以過關`);
   }
 });
@@ -126,8 +126,8 @@ test("升級卡：攻擊力、攻擊速度、學會新武器、武器升級都�
   assert.equal(B.choose(b, 1, "沒有這張卡"), false);
 });
 
-test("五種武器都打得到怪物，冰凍會讓怪物變慢", () => {
-  assert.deepEqual(B.WEAPON_IDS, ["arrow", "laser", "wave", "bolt", "ice"]);
+test("八種武器都打得到怪物，冰凍會讓怪物變慢", () => {
+  assert.deepEqual(B.WEAPON_IDS, ["arrow", "laser", "wave", "bolt", "ice", "bomb", "vine", "star"]);
   for (const w of B.WEAPON_IDS) {
     const b = B.createBattle({ rng: seeded(11) }), t = b.turrets[0];
     t.weapons = { [w]: 3 }; t.cd = { [w]: 5 };       // 先不射，等怪物走近
@@ -217,7 +217,7 @@ test("彩虹龍滿血保留治療，敗北不會復活", () => {
   assert.equal(b.castle,0);
 });
 
-test("六種小龍都能陪兩人守完十二關，只靠一人答題孵不出龍", () => {
+test("六種小龍都能陪兩人守完十六關，只靠一人答題孵不出龍", () => {
   for (const [i,key] of Object.keys(B.DRAGONS).entries()) {
     const team = play(9,6,i+1,0,key);
     assert.equal(team.state, "win", key);
@@ -288,7 +288,7 @@ test("月蝕魔王半血只開一次傳送門，四隻援軍也算在勝利條�
   assert.equal(b.state,"play");
   for(const ally of b.monsters) ally.hp=0;
   B.step(b,0.01);
-  assert.equal(b.state,"win");
+  assert.equal(b.state,"clear");
 });
 
 test("雙星旋風要兩人合招，打退小怪和魔王，空場保留星星", () => {
@@ -304,8 +304,8 @@ test("雙星旋風要兩人合招，打退小怪和魔王，空場保留星星",
   assert.deepEqual(b.stars,[false,false]);
 });
 
-test("平板橫向直接從第九到十二關開局，掛機無法過關，雙人能通關", () => {
-  for(let stage=8;stage<=11;stage++) {
+test("平板橫向直接從第九到十六關開局，掛機無法過關，雙人能通關", () => {
+  for(let stage=8;stage<B.STAGES.length;stage++) {
     assert.equal(play(0,0,stage,stage,null,1.85).state,"lose");
     assert.equal(play(9,6,stage,stage,null,1.85).state,"win");
   }
@@ -346,4 +346,88 @@ test("飛毛兔只加速一次，盾甲蟹擋兩下才開始扣血", () => {
   assert.equal(crab.hp, 40);
   B.correct(b, 0);
   assert.equal(crab.hp, 36);
+});
+
+function bossEncounter(stage) {
+  const b = B.createBattle({ stage, rng: seeded(13) });
+  for (const t of b.turrets) t.weapons = {};
+  b.spawned = B.STAGES[stage].count;
+  b.spawnT = 0;
+  B.step(b, 0.01);
+  const boss = b.monsters[0];
+  boss.hp = boss.max / 2 + 1;
+  return [b, boss];
+}
+
+test("蠍王半血擋兩擊，鹿王只回血一次", () => {
+  const [sand, scorpion] = bossEncounter(12);
+  B.correct(sand, 0);
+  const hp = scorpion.hp;
+  B.correct(sand, 0);
+  B.correct(sand, 0);
+  assert.equal(scorpion.hp, hp);
+  B.correct(sand, 0);
+  assert.ok(scorpion.hp < hp);
+  const [grove, stag] = bossEncounter(14);
+  B.correct(grove, 0);
+  assert.ok(stag.hp > stag.max / 2);
+  stag.hp = stag.max / 2;
+  B.correct(grove, 0);
+  assert.ok(stag.hp < stag.max / 2);
+});
+
+test("章魚王召喚四隻水母，清完才能進下一關", () => {
+  const [b, boss] = bossEncounter(13);
+  B.correct(b, 0);
+  assert.equal(b.monsters.filter(m => m.kind === "jelly" && m.bubble).length, 4);
+  boss.hp = 0;
+  B.step(b, 0.05);
+  assert.equal(b.state, "play");
+  b.monsters.length = 0;
+  B.step(b, 0.05);
+  assert.equal(b.state, "clear");
+});
+
+test("發條巨神在七成、三成血各蓄力衝刺一次，擊倒後才全破", () => {
+  const [b, titan] = bossEncounter(15);
+  for (const fraction of [0.7, 0.3]) {
+    titan.hp = titan.max * fraction;
+    B.correct(b, 0);
+    assert.ok(titan.charge > 0);
+    for (let i = 0; i < 35; i++) B.step(b, 0.05);
+    assert.equal(B.takeEvents(b).filter(e => e.type === "dash").length, 1);
+  }
+  titan.hp = 1;
+  B.correct(b, 0);
+  B.step(b, 0.05);
+  assert.equal(b.state, "win");
+});
+
+test("巨神短時間內連續跨過兩道血量門檻，仍會分開衝兩次", () => {
+  const [b, titan] = bossEncounter(15);
+  titan.speed = 0.01;
+  B.correct(b, 0);
+  titan.hp = titan.max * 0.3;
+  B.correct(b, 0);
+  for (let i = 0; i < 80; i++) B.step(b, 0.05);
+  assert.equal(B.takeEvents(b).filter(e => e.type === "dash").length, 2);
+});
+
+test("爆裂彈只波及附近、藤蔓定身、追星箭找最高血量", () => {
+  const b = B.createBattle();
+  const [tower, other] = b.turrets;
+  other.weapons = {};
+  tower.weapons = { bomb: 1 };
+  const near = monster(1, 0.36), beside = monster(2, 0.31), far = monster(3, 0.83);
+  b.monsters = [near, beside, far];
+  B.step(b, 0.01);
+  assert.ok(near.hp < 40 && beside.hp < 40);
+  assert.equal(far.hp, 40);
+  tower.weapons = { vine: 1 };
+  B.step(b, 0.01);
+  const x = near.x;
+  tower.weapons = { star: 1 };
+  B.step(b, 0.1);
+  assert.equal(near.x, x);
+  assert.ok(far.hp < 40);
 });

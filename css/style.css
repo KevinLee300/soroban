@@ -551,9 +551,16 @@ svg.tick { width: 100%; height: auto; display: block; overflow: visible; touch-a
 #dSkills button[aria-pressed="true"] { border-color: var(--minus); background: var(--minus-soft); }
 #dSkills .sigil { grid-row: span 2; font-size: 32px; text-align: center; color: var(--minus); }
 #dSkills small { color: var(--muted); }
+.weapon-book summary { cursor: pointer; padding-block: 12px; font: 18px var(--f-display); }
+#dWeapons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; }
+#dWeapons > div { display: grid; grid-template-columns: 44px 1fr; align-items: center; column-gap: 8px; }
+#dWeapons .ico { grid-row: span 2; width: 40px; height: 40px; }
+#dWeapons small { color: var(--muted); }
 .battle-info { position:absolute; top:5px; left:50%; transform:translateX(-50%); pointer-events:none; text-align:center; }
 #dBoss { margin:3px auto; font-size:12px; line-height:18px; font-weight:700; color:white; background:linear-gradient(90deg,#B32754 var(--hp),#322344 var(--hp)); border-radius:10px; border:1px solid white; }
 #dTip { padding:9px 12px; background:var(--t4); color:var(--ink); border-radius:10px; }
+#dTip .boss-preview { display:flex; gap:8px; align-items:center; font-size:18px; }
+#dTip .boss-preview svg { width:58px; height:50px; }
 #dTeam { padding: 3px 12px; border-radius: 20px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 body.duo-on { overflow: hidden; }
 .duoplay { position: fixed; inset: 0; z-index: 60; background: #1F2A1C; display: grid; grid-template-rows: 1fr minmax(0, 1.25fr) 1fr; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
@@ -1084,6 +1091,15 @@ button.flower-cell { background: var(--t4); }
 .boost-preview { font: 600 clamp(12px, 5cqmin, 17px)/1.2 var(--f-num); color: var(--ink); }
 .dpane .gear { max-height: 100%; overflow-y: auto; }
 .dpane .gear .chip { font-size: 12px; padding: 1px 4px; }
+.dpane .gear.compact { display: grid; grid-template-columns: repeat(2, 53px); gap: 3px; }
+.dpane .gear.compact .chip { justify-content: center; gap: 2px; padding: 2px 0; }
+.gear.compact .ico { width: 17px; height: 17px; }
+.dpane .gear.compact .chip { font-size: 11px; }
+.gear.compact .chip b { font-size: 9px; }
+.dpane .card small { color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  .dpane .card { background: var(--panel); }
+}
 .dpane .msg:has(.battle-result) { background: var(--panel); overflow: auto; padding: 4px; justify-content: flex-start; }
 .battle-result { margin: auto; width: min(100%, 500px); font-size: clamp(12px, 5.6cqmin, 18px); line-height: 1.35; }
 .battle-result > b { font: 1.25em var(--f-display); }

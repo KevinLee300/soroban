@@ -3,7 +3,7 @@
 //   直放：上面、下面是答題區（上面倒過來），中間是戰場。
 // 戰場規則在 battle.js，題目在 duo.js。
 import { TYPES, typeOf } from "./duo.js";
-import { drawRealm, drawBurst, drawVortex } from "./castlefx.js";
+import { drawRealm, drawBurst, drawVortex, drawShot, drawWave } from "./castlefx.js";
 import { dragonArt, eggArt, elements } from "./dragonart.js";
 import { DRAGONS, fieldSpeed, dragonKey, setEgg, BATTLE_PACE, CASTLE_HP, STAGES, TEAM_SKILLS, WEAPONS, MAX_WLV, dmgMult, rateMult, castlePos, choose, correct, createBattle, nextStage, step, takeEvents } from "./battle.js";
 import { activeProfile, loadDuo, loadGrade, loadProfiles, logSessionAs, saveDuo } from "./storage.js";
@@ -11,6 +11,9 @@ import { play, setSoundOn, soundOn, startMusic, stopMusic, unlock } from "./sfx.
 
 /* ---------- 升級圖示（幼稚園看不懂字，升級卡和裝備都用圖示） ---------- */
 const ICON = {
+  bomb: `<path d="M28 17Q31 4 40 10" stroke="#644235" stroke-width="4" fill="none"/><circle cx="20" cy="28" r="16" fill="#514573" stroke="#302753" stroke-width="3"/><path d="M11 24q3-6 9-6" stroke="white" stroke-width="4" fill="none"/><path fill="#FF872D" d="m39 1 2 6 7 1-6 4 1 7-5-5-7 2 4-6-3-6 6 3Z"/>`,
+  vine: `<path d="M8 43Q22 21 38 10" stroke="#12664D" stroke-width="5" fill="none"/><path d="M20 28Q0 25 7 6Q27 9 20 28ZM22 31Q30 16 45 24Q42 42 22 31ZM28 17Q21 1 44 3Q42 19 28 17Z" fill="#84CD48" stroke="#267044" stroke-width="2"/>`,
+  star: `<path d="m3 43 22-29 9 9Z" fill="#BB8AEE"/><path d="M28 3l6 12 12 2-9 9 2 12-11-6-12 6 3-13-10-9 13-1Z" fill="#FFE466" stroke="#9B4E9F" stroke-width="2.8" stroke-linejoin="round"/>`,
   atk: `<path d="M34 6l8 8-20 20-4-4z" fill="#CFD8DC" stroke="#455A64" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 26l10 10M8 40l8-8" stroke="#8D6E63" stroke-width="5" stroke-linecap="round"/><path d="M10 24l14 14" stroke="#FFB300" stroke-width="4" stroke-linecap="round"/>`,
   spd: `<path d="M8 12l12 12-12 12M22 12l12 12-12 12" fill="none" stroke="#FB8C00" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 14h8M38 24h8M36 34h8" stroke="#FFCC80" stroke-width="3.5" stroke-linecap="round"/>`,
   arrow: `<path d="M12 6c14 4 22 14 22 36" fill="none" stroke="#8D6E63" stroke-width="4" stroke-linecap="round"/><path d="M12 6v36" stroke="#BCAAA4" stroke-width="1.6"/><path d="M6 24h32" stroke="#5D4037" stroke-width="3" stroke-linecap="round"/><path d="M44 24l-8-5v10z" fill="#5D4037"/><path d="M6 24l-3-4M6 24l-3 4" stroke="#E53935" stroke-width="3" stroke-linecap="round"/>`,
@@ -54,6 +57,44 @@ const G = { on: false, b: null, raf: 0, last: 0, timers: [], players: [], fx: []
 const EYES = (y = 44, dx = 14, cx = 60) => `<ellipse cx="${cx - dx}" cy="${y}" rx="6" ry="7.5" fill="#fff"/><ellipse cx="${cx + dx}" cy="${y}" rx="6" ry="7.5" fill="#fff"/><circle cx="${cx - dx + 1}" cy="${y + 1.5}" r="3.6" fill="#2B1B17"/><circle cx="${cx + dx + 1}" cy="${y + 1.5}" r="3.6" fill="#2B1B17"/><circle cx="${cx - dx + 2.4}" cy="${y}" r="1.2" fill="#fff"/><circle cx="${cx + dx + 2.4}" cy="${y}" r="1.2" fill="#fff"/>`;
 const MOUTH = (y = 60, cx = 60) => `<path d="M${cx - 8} ${y}q8 7 16 0" fill="none" stroke="#2B1B17" stroke-width="3" stroke-linecap="round"/>`;
 const ART = {
+  cactus: `<g stroke="#245847" stroke-width="4" fill="#68BD69" stroke-linejoin="round">
+    <path d="M32 90V69Q7 68 8 42a9 9 0 0 1 18 0q0 9 7 9V32a26 26 0 0 1 52 0v24q9 0 9-12a9 9 0 0 1 18 0q0 30-27 30v16Z"/>
+    <path d="M43 37v45M74 35v47" stroke="#ABD77C"/><path d="M58 21Q28 12 51 4l9 7Q74-4 79 9L67 22Z" fill="#FF7585" stroke="#9B3850"/></g>
+    ${EYES(51,12)}${MOUTH(68)}`,
+  scorpion: `<g stroke="#70352E" stroke-width="4" stroke-linejoin="round" fill="#FFB93C">
+    <path d="M79 67Q119 6 70 13" stroke-width="15" fill="none"/><path d="M79 67Q119 6 70 13" stroke="#FFB235" stroke-width="9" stroke-dasharray="10 3" fill="none"/>
+    <path d="M76 6Q44-1 46 28l15-10 14 5Z" fill="#F46146"/>
+    <path d="M36 65 14 85m31-11L31 95m52-30 23 20M73 74l15 21"/>
+    <ellipse cx="60" cy="61" rx="34" ry="28"/><path d="M32 62Q-6 61 6 22l12 15 12-12Q42 42 32 62Zm56 0q38-1 26-40l-12 15-12-12Q78 42 88 62Z" fill="#EB623B"/>
+    <path d="m36 24 14 10 10-15 10 15 14-10-5 20H41Z" fill="#FFE678"/></g>${EYES(57)}${MOUTH(73)}`,
+  jelly: `<path d="M31 59q-16 17 0 31m18-31q-11 22 2 35m17-36q16 18 0 33m19-34q-9 13 6 24" fill="none" stroke="#EBC8FF" stroke-width="9" stroke-linecap="round"/>
+    <path d="M16 59a44 46 0 0 1 88 0q-8 17-22 5-10 12-22 1-12 11-22-1-14 12-22-5Z" fill="#DA9DFF" stroke="#593C9B" stroke-width="4"/>
+    <ellipse cx="44" cy="27" rx="12" ry="6" fill="#FFE6FF" transform="rotate(-28 44 27)"/>${EYES(45)}${MOUTH(56)}`,
+  kraken: `<g stroke="#392362" stroke-linejoin="round">
+    <path d="M45 56Q8 97 11 44M49 60Q39 101 23 83M72 59Q82 104 97 81M78 58Q110 95 108 36" fill="none" stroke-width="19" stroke-linecap="round"/>
+    <path d="M45 56Q8 97 11 44M49 60Q39 101 23 83M72 59Q82 104 97 81M78 58Q110 95 108 36" fill="none" stroke="#B877ED" stroke-width="11" stroke-linecap="round"/>
+    <path d="M23 49Q21 8 60 9Q99 8 97 49Q91 85 60 80Q28 85 23 49Z" fill="#9654D2" stroke-width="4"/>
+    <path d="M34 17 48 23 60 3 72 23 86 17 78 32H42Z" fill="#FFE675" stroke-width="3"/><ellipse cx="60" cy="66" rx="10" ry="7" fill="#FD9FAD" stroke-width="4"/></g>${EYES(48,17)}`,
+  acorn: `<path d="M26 38Q19 79 60 95Q101 79 94 38Z" fill="#E39749" stroke="#773A21" stroke-width="4"/>
+    <path d="M60 27Q55 6 78 6" stroke="#633D28" stroke-width="7" fill="none"/>
+    <path d="M60 18Q33-6 22 10Q35 32 60 18" fill="#82BD4B" stroke="#366831" stroke-width="3"/>
+    <path d="M18 45Q18 16 60 16T102 45Q60 57 18 45" fill="#935333" stroke="#512E24" stroke-width="4"/>
+    <path d="m32 30 9 7 10-9 10 9 10-9 9 7 8-6" stroke="#EABD76" stroke-width="4" fill="none"/>${EYES(61,13)}${MOUTH(75)}`,
+  stag: `<g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 47Q20 32 25 6M27 25 8 14M32 35 43 14M76 47Q100 32 95 6M93 25l19-11M88 35 77 14" stroke="#78412B" stroke-width="9" fill="none"/>
+    <path d="M38 49Q7 32 5 47Q12 73 36 62M82 49Q113 32 115 47Q108 73 84 62" fill="#F3BA6A" stroke="#744227" stroke-width="4"/>
+    <path d="M27 56Q26 25 60 31Q94 25 93 56Q86 94 60 95Q34 94 27 56" stroke="#593723" stroke-width="4" fill="#BA6234"/>
+    <path d="m60 45-18-19 12 1 6-16 6 16 13-1Z" fill="#8AF6B1" stroke="#265A45" stroke-width="3"/>
+    <ellipse cx="60" cy="78" rx="19" ry="14" fill="#FFE0A6"/><ellipse cx="60" cy="73" rx="9" ry="6" fill="#482735"/></g>${EYES(56,16)}`,
+  cog: `<g stroke="#343354" stroke-width="4" fill="#F6B346">
+    <path d="M50 5h20l3 12 10 4 12-5 13 16-8 10 1 12 11 7-7 18-14-1-8 7-1 11H38l-1-11-8-7-14 1-7-18 11-7 1-12-8-10 13-16 12 5 10-4Z"/>
+    <circle cx="60" cy="54" r="30" fill="#475274"/><path d="M38 48H82" stroke="#80E9F6" stroke-width="13" stroke-linecap="round"/></g>${EYES(48,12)}${MOUTH(67)}`,
+  titan: `<g stroke="#262343" stroke-width="4" stroke-linejoin="round">
+    <path d="M20 40 8 12 41 29H79L112 12 100 40V80H20Z" fill="#EBAD4D"/>
+    <rect x="22" y="24" width="76" height="66" rx="19" fill="#57548B"/>
+    <path d="M3 57 18 44 32 64 21 91H5Zm114 0-15-13-14 20 11 27h16Z" fill="#88C9E9"/>
+    <path d="M31 44h58l-6 18H37Z" fill="#151E3A"/><path d="m40 49 12 5m28-5-12 5" stroke="#FF7977" stroke-width="6"/>
+    <circle cx="60" cy="21" r="17" fill="#FFF2BF"/><path d="M60 9v12l9 4" fill="none"/><path d="M41 75h38" stroke="#FFDE84" stroke-width="7" stroke-dasharray="5 3"/></g>`,
   hare: `<g stroke="#713754" stroke-width="4" fill="#FFF3EF">
     <ellipse cx="40" cy="32" rx="13" ry="30" transform="rotate(-18 40 32)"/>
     <ellipse cx="80" cy="32" rx="13" ry="30" transform="rotate(18 80 32)"/>
@@ -128,7 +169,8 @@ function renderSetup() {
   if (startStage > open) startStage = 0;
   $("dStages").innerHTML = STAGES.map((st, i) => `<button data-v="${i}" aria-pressed="${startStage === i}" ${i > open ? "disabled" : ""}><span class="dmon">${svgOf(st.monster)}</span><b>第 ${i + 1} 關</b><small>${i > open ? "還沒打開" : st.name}</small></button>`).join("");
   const info = STAGES[startStage];
-  $("dTip").textContent = info.hint ? info.name + " · " + info.hint + " 各答對一題點亮砲塔。" : "";
+  $("dTip").innerHTML = info.bossKind ? `<span class="boss-preview">${svgOf(info.bossKind)}<b>${info.bossName}</b></span>` : "";
+  if (info.hint) $("dTip").append(info.hint + " 各答對一題點亮砲塔。");
   $("dTip").hidden = !info.hint;
   $("dBest").textContent = best >= STAGES.length ? `${STAGES.length} 關都守住了！可以從任何一關開始。` : `已開放到第 ${open + 1} 關（共 ${STAGES.length} 關）。`;
 }
@@ -245,7 +287,7 @@ function countdown() {
   for (const k of [0, 1]) {
     renderSide(k);
     showMsg(k, key ? `<span class="mmon">${dragonArt(key)}</span><b>${DRAGONS[key].name}</b><span>${DRAGONS[key].desc} · 各答對一題孵化！</span>`
-      : `<span class="mmon">${svgOf(st.monster)}</span><b>第 ${G.b.stage + 1} 關</b><span>${st.name}</span>`);
+      : `<span class="mmon">${svgOf(st.bossKind ?? st.monster)}</span><b>第 ${G.b.stage + 1} 關 · ${st.name}</b><span>${st.bossKind ? st.hint : ""}</span>`);
   }
   renderTeam();
   later(() => { $("dPause").disabled = false; G.phase = "play"; for (const k of [0, 1]) { hideMsg(k); if (!G.players[k].q) nextQ(k); } }, 2200);
@@ -335,7 +377,13 @@ function renderSide(k) {
   const p = G.players[k], t = G.b.turrets[k];
   renderHearts(k);
   q$(k, ".pstat").textContent = t.charged ? `第 ${G.b.stage + 1} 關` : "⚡答對充能";
-  q$(k, ".gear").innerHTML = Object.entries(t.weapons).map(([w, lv]) => `<span class="chip" title="${WEAPONS[w].name}">${icon(w)}${weaponLevel(lv)}</span>`).join("")
+  const gear = q$(k, ".gear");
+  const compact = Object.keys(t.weapons).length + Number(t.atk > 0) + Number(t.spd > 0) > 6;
+  gear.classList.toggle("compact", compact);
+  gear.innerHTML = Object.entries(t.weapons).map(([w, lv]) => {
+    const level = compact && lv < MAX_WLV ? lv : weaponLevel(lv);
+    return `<span class="chip" title="${WEAPONS[w].name} ${lv} 級">${icon(w)}${level}</span>`;
+  }).join("")
     + (t.atk ? `<span class="chip" title="攻擊力">${icon("atk")}Lv.${t.atk}</span>` : "") + (t.spd ? `<span class="chip" title="攻擊速度">${icon("spd")}Lv.${t.spd}</span>` : "");
   const offer = p.wait > 0 ? null : t.offer;
   q$(k, ".cards").hidden = !offer;
@@ -410,6 +458,9 @@ function handleEvents(events) {
       G.fx.push({ ...e, life: e.type === "portal" ? 1.2 : 0.55, age: 0 });
       if (e.type === "portal") play("portal");
       if (e.type === "pop") play("ice");
+    } else if (e.type === "bossMove") {
+      G.fx.push({ ...e, life: 1.1, age: 0 });
+      play("portal");
     } else if (e.type === "hatch") {
       if (e.level === 1) {
         const d = loadDuo();
@@ -429,7 +480,10 @@ function handleEvents(events) {
       G.fx.push({ ...e, life: 0.65, age: 0 });
       if (e.type === "block") { play("wave"); renderTeam(); }
     }
-    else if (e.type in FX_COLOR) { G.fx.push({ ...e, life: e.type === "wave" ? 0.5 : e.type === "special" ? 0.45 : 0.25, age: 0 }); play(e.type); }
+    else if (e.type in FX_COLOR) {
+      G.fx.push({ ...e, life: FX_LIFE[e.type] ?? 0.25, age: 0 });
+      play(e.type);
+    }
     else if (e.type === "hit") { G.fx.push({ ...e, life: 0.2, age: 0 }); }
     else if (e.type === "kill") { G.fx.push({ type: "puff", x: e.x, y: e.y, boss: e.boss, life: 0.5, age: 0 }); play(e.boss ? "boss" : "kill"); }
     else if (e.type === "castle") { G.fx.push({ type: "ouch", life: 0.6, age: 0 }); play("castle"); for (const k of [0, 1]) renderHearts(k); }
@@ -446,7 +500,10 @@ function flash(k, text) {
 }
 
 /* ---------- 畫戰場 ---------- */
-const FX_COLOR = { arrow: "#6D4C41", laser: "#E53935", wave: "#7E57C2", bolt: "#FFD600", ice: "#4FC3F7", special: "#FF4081" };
+const FX_COLOR = { arrow: "#6D4C41", laser: "#E53935", wave: "#7E57C2", bolt: "#FFD600", ice: "#4FC3F7", special: "#FF4081",
+  bomb: "#F46624", vine: "#24814A", star: "#9643C8" };
+const FX_LIFE = { wave: 0.5, special: 0.45, bomb: 0.48, vine: 0.4, star: 0.38 };
+const BOSS_MOVES = { scorpion: "雙層金盾", kraken: "召喚水母", stag: "森林回血", titan: "準備衝刺" };
 const TEAM_COLOR = { vortex: "#6535BA", meteor: "#AE400F", frost: "#08649C", ward: "#187660" };
 function drawBreath(ctx, f, x, y, u, progress) {
   const color = DRAGONS[f.key].color;
@@ -469,6 +526,17 @@ function drawBreath(ctx, f, x, y, u, progress) {
       ctx.strokeStyle = "#fffbe3"; ctx.lineWidth *= 0.36; ctx.stroke(path);
     }
     const r = u * (0.02 + progress * (f.key === "FT" && !i ? 0.19 : 0.06));
+    // 星雲龍同時打全場，遠處目標只留小光點，讓玩家仍能看清怪物。
+    if (f.key === "IT" && i > 2) {
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(tx, ty, u * 0.018, 0, 2 * Math.PI); ctx.fill();
+      continue;
+    }
+    if (f.key === "FF") drawBurst(ctx, "spark", tx, ty, u, progress, "#FF913E");
+    if (f.key === "FI" || f.key === "II") {
+      ctx.fillStyle = f.key === "FI" ? "#FF5987" : "#D5FDFF";
+      ctx.font = `bold ${u * 0.07}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(f.key === "FI" ? "♥" : "❄", tx, ty);
+    }
     ctx.beginPath(); ctx.arc(tx, ty, r, 0, 2*Math.PI);
     ctx.strokeStyle = color; ctx.lineWidth = u * 0.009; ctx.stroke();
     for (let j = 0; j < 6; j++) {
@@ -538,6 +606,11 @@ function draw(dt) {
       ctx.lineWidth = u * 0.007; ctx.strokeStyle = m.bubble ? "#F0FFFE" : "#FFBA00"; ctx.stroke();
       ctx.beginPath(); ctx.arc(x,y,radius*0.82,3.6,4.35); ctx.stroke();
     }
+    if (m.root > 0) {
+      ctx.strokeStyle = "#126C3A"; ctx.lineWidth = s * 0.09;
+      ctx.beginPath(); ctx.ellipse(x, y + s * 0.22, s * 0.5, s * 0.13, -0.22, 0, 7); ctx.stroke();
+      ctx.strokeStyle = "#BBF071"; ctx.lineWidth = s * 0.035; ctx.stroke();
+    }
     if (m.frozen > 0) {
       ctx.fillStyle = "#D9FAFF"; ctx.strokeStyle = TEAM_COLOR.frost; ctx.lineWidth = u * 0.005;
       ctx.font = `bold ${s * 0.8}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -566,6 +639,18 @@ function draw(dt) {
     if (["pop","spark","portal","dash","power"].includes(f.type)) {
       const [x,y] = toScreen(f.x, f.y);
       drawBurst(ctx, f.type, x, y, u, progress, COLORS[f.p]);
+    } else if (f.type === "bossMove") {
+      const [x, y] = toScreen(f.x, f.y);
+      drawBurst(ctx, "power", x, y, u, progress, f.kind === "stag" ? "#B5FF84" : "#FFE368");
+      const tx = Math.max(48 * G.dpr, Math.min(W - 48 * G.dpr, x));
+      const ty = Math.max(65 * G.dpr, Math.min(H - 60 * G.dpr, y - u * 0.13));
+      ctx.save();
+      ctx.font = `bold ${16 * G.dpr}px sans-serif`;
+      ctx.textAlign = "center"; ctx.lineWidth = 4 * G.dpr;
+      ctx.strokeStyle = "#302345"; ctx.fillStyle = "#FFF1AD";
+      ctx.strokeText(BOSS_MOVES[f.kind], tx, ty);
+      ctx.fillText(BOSS_MOVES[f.kind], tx, ty);
+      ctx.restore();
     } else if (f.type === "breath") {
       drawBreath(ctx, f, dx, dy, u, progress);
     } else if (f.type === "hatch" || f.type === "heal") {
@@ -584,7 +669,15 @@ function draw(dt) {
       const block = f.type === "block", skill = block ? "ward" : f.type;
       const [x, y] = toScreen(f.x, f.y), r = u * (0.15 + progress * 0.13);
       ctx.strokeStyle = TEAM_COLOR[skill]; ctx.lineWidth = u * 0.01;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
+      ctx.beginPath();
+      if (skill === "ward") {
+        for (let i = 0; i < 6; i++) {
+          const angle = (i + 0.5) * Math.PI / 3;
+          ctx.lineTo(x + r * Math.cos(angle), y + r * Math.sin(angle));
+        }
+        ctx.closePath();
+      } else ctx.arc(x, y, r, 0, 2 * Math.PI);
+      ctx.stroke();
       if (skill === "vortex") drawVortex(ctx, x, y, u, progress);
       if (f.emblem) {
         // 兩座砲塔的光在城堡會合，再展開各自的星紋。
@@ -616,6 +709,7 @@ function draw(dt) {
       ctx.lineTo(mx + u * 0.12, my - u * 0.18); ctx.lineTo(mx + u * 0.024, my); ctx.fill();
       ctx.fillStyle = "#FFF4A9"; ctx.strokeStyle = TEAM_COLOR.meteor; ctx.lineWidth = u * 0.006;
       ctx.beginPath(); ctx.arc(mx, my, u * 0.023, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+      if (!flight) drawBurst(ctx, "spark", x, y, u, progress * 2 - 1, "#FFB226");
     } else if (f.type === "puff" || f.type === "hit") {
       const [x, y] = toScreen(f.x, f.y);
       const r = u * (f.boss ? 0.12 : f.type === "puff" ? 0.05 : 0.024) * (0.6 + progress);
@@ -631,27 +725,12 @@ function draw(dt) {
       ctx.stroke();
     } else if (f.type === "wave") {
       const [x, y] = toScreen(f.x, f.y);
-      ctx.strokeStyle = FX_COLOR.wave; ctx.lineWidth = u * 0.012;
-      for (const ring of [0.75, 1]) {
-        ctx.beginPath(); ctx.arc(x, y, f.r * u * progress * ring, 0, Math.PI * 2); ctx.stroke();
-      }
+      drawWave(ctx, x, y, u, f.r * u * progress);
     } else if (f.type === "ouch") {
       ctx.fillStyle = "rgba(229,57,53,.18)"; ctx.fillRect(0, 0, W, H);
     } else if (f.x1 !== undefined) {
       const [x1, y1] = toScreen(f.x1, f.y1), [x2, y2] = toScreen(f.x2, f.y2);
-      ctx.strokeStyle = f.type === "special" ? COLORS[f.p] : FX_COLOR[f.type];
-      ctx.lineWidth = u * (f.type === "laser" ? f.width * 0.8 : f.type === "special" ? 0.016 : f.type === "bolt" ? 0.008 : 0.006);
-      ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x1, y1);
-      if (f.type === "bolt") { for (let i = 1; i < 5; i++) { const t = i / 5; ctx.lineTo(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + (i % 2 ? -1 : 1) * u * 0.018); } }
-      if (f.type === "arrow") { ctx.moveTo(x1 + (x2 - x1) * progress * 0.8, y1 + (y2 - y1) * progress * 0.8); }
-      ctx.lineTo(x2, y2); ctx.stroke();
-      if (f.type === "laser" || f.type === "special") {
-        ctx.strokeStyle = "#FFF8EA"; ctx.lineWidth *= 0.35; ctx.stroke();
-      }
-      if (f.type === "special") {
-        ctx.strokeStyle = COLORS[f.p]; ctx.lineWidth = u * 0.008;
-        ctx.beginPath(); ctx.arc(x2, y2, u * (0.025 + progress * 0.075), 0, Math.PI * 2); ctx.stroke();
-      }
+      drawShot(ctx, f, x1, y1, x2, y2, u, progress, f.type === "special" ? COLORS[f.p] : FX_COLOR[f.type]);
     }
     ctx.globalAlpha = 1;
   }
@@ -664,7 +743,7 @@ function draw(dt) {
     $("dBoss").hidden = !boss;
     if (boss) {
       $("dBoss").style.setProperty("--hp", percent + "%");
-      $("dBoss").textContent = "魔王 " + percent + "%";
+      $("dBoss").textContent = (STAGES[b.stage].bossName ?? "魔王") + " " + percent + "%";
     }
   }
 }
@@ -701,6 +780,8 @@ function stopGame(log = true) {
 function bind() {
   if (bound) return;
   bound = true;
+  $("dWeapons").innerHTML = Object.entries(WEAPONS).map(([id, w]) =>
+    `<div>${icon(id)}<b>${w.name}</b><small>${w.desc}</small></div>`).join("");
   for (const i of [0, 1]) {
     $(`dName${i}`).onchange = (ev) => { setup[i].name = ev.target.value; setup[i].type = ""; renderSetup(); };
     $(`dType${i}`).addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) { setup[i].type = b.dataset.v; renderSetup(); } });

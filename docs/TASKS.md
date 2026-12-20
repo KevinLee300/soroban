@@ -132,4 +132,4 @@
 
 - ✅ Codex 完成（`codex/castle-upgrade-labels`）升級預覽、雙人結算與第 10、11 關新怪物。
 
-- 🔨 進行中：Codex，守城堡第 13–16 關、武器與招式特效。
+- ✅ Codex 完成（`codex/castle-four-realms`）第 13–16 關、四位專屬魔王、三種新武器與招式特效。

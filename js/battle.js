@@ -17,8 +17,22 @@ export const STAGES = [
   { monster: "owl", name: "雷鳴雲城", hint: "黃圈會衝刺，飛毛兔半血會加速！", guests: ["hare", "puffer"], ground: "#B4BDF4", count: 56, hp: 55, speed: 0.068, every: 0.55, boss: 940, gear: 6, charge: true },
   { monster: "ember", name: "熔岩火山", hint: "火團會分裂，盾甲蟹能擋兩下！", guests: ["crab", "mushroom"], ground: "#FFC59E", count: 48, hp: 58, speed: 0.063, every: 0.62, boss: 1060, gear: 6, charge: true },
   { monster: "moon", name: "月蝕星宮", hint: "魔王半血會召喚援軍，準備合招！", guests: ["owl", "ember"], ground: "#43377D", count: 60, hp: 65, speed: 0.069, every: 0.54, boss: 1350, gear: 7, charge: true },
+  { monster: "cactus", name: "金砂峽谷", bossKind: "scorpion", bossName: "金甲蠍王",
+    hint: "仙人掌有硬刺！蠍王半血會舉盾，快用連射破盾。", guests: ["hare", "crystal"],
+    ground: "#F7D498", count: 60, hp: 70, speed: 0.069, every: 0.55, boss: 1460, gear: 8, charge: true },
+  { monster: "jelly", name: "水母燈海", bossKind: "kraken", bossName: "深海章魚王",
+    hint: "水母有泡泡。章魚王會叫來水母，用爆裂彈一起打！", guests: ["crab", "puffer"],
+    ground: "#4484AC", count: 64, hp: 73, speed: 0.07, every: 0.54, boss: 1580, gear: 8, charge: true },
+  { monster: "acorn", name: "楓葉祕林", bossKind: "stag", bossName: "古樹鹿王",
+    hint: "橡果跑得快，鹿王會補血。用藤蔓纏住牠們！", guests: ["mushroom", "bee"],
+    ground: "#BFD89C", count: 64, hp: 82, speed: 0.072, every: 0.53, boss: 1720, gear: 9, charge: true },
+  { monster: "cog", name: "時光鐘塔", bossKind: "titan", bossName: "發條巨神",
+    hint: "齒輪有護盾。巨神會衝刺兩次，用冰封擋住牠！", guests: ["owl", "acorn"],
+    ground: "#7776AB", count: 68, hp: 90, speed: 0.074, every: 0.52, boss: 2050, gear: 10, charge: true },
 ];
 const TRAITS = {
+  cactus: { speed: 0.89, hp: 1.18 },
+  acorn: { speed: 1.32, hp: 0.74 },
   hare: { speed: 1.05, hp: 0.85 },
   crab: { speed: 0.8, hp: 1.25 },
   bat: { speed: 1.25, hp: 0.75 },
@@ -35,13 +49,16 @@ const REACH = 0.07;             // 怪物離城堡這麼近就算打到城堡
 const SPECIAL_DMG = 4;          // 答對時的大絕招
 export const MAX_WLV = 5;
 
-// 五種武器（攻擊模式）。lv 是武器等級 1–5
+// 武器等級 1–5
 export const WEAPONS = {
   arrow: { name: "弓箭", desc: "射最近的怪物，升級會一次射好幾支", rate: 1.1, dmg: 1 },
   laser: { name: "雷射光", desc: "一條光穿過整排怪物", rate: 0.45, dmg: 1.2 },
   wave: { name: "衝擊波", desc: "城堡周圍一圈全部打到", rate: 0.3, dmg: 1.5 },
   bolt: { name: "閃電", desc: "電一隻，再跳到旁邊的怪物", rate: 0.6, dmg: 1.4 },
   ice: { name: "冰凍", desc: "怪物被打到會變慢", rate: 0.8, dmg: 0.5 },
+  bomb: { name: "爆裂彈", desc: "炸開一群怪，升級炸得更遠", rate: 0.47, dmg: 2.3 },
+  vine: { name: "藤蔓", desc: "纏住怪物，讓牠停下來", rate: 0.42, dmg: 1.4 },
+  star: { name: "追星箭", desc: "追打血量最多的怪物", rate: 0.56, dmg: 3.5 },
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 
@@ -146,12 +163,12 @@ function spawn(b, boss = false) {
   const s = STAGES[b.stage], top = b.rng() < 0.5, x = 0.06 + b.rng() * 0.88;
   const margin = s.charge ? 0 : 0.03;
   const slot = b.spawned % 4;
-  const kind = !boss && s.guests && slot >= 2 ? s.guests[slot - 2] : s.monster;
+  const kind = boss ? s.bossKind ?? s.monster : s.guests && slot >= 2 ? s.guests[slot - 2] : s.monster;
   const traits = !boss && s.guests ? TRAITS[kind] : null;
   const hp = boss ? s.boss : Math.round(s.hp * (traits?.hp ?? 1));
   b.monsters.push({
     id: b.nextId++, kind, boss, x, y: top ? -margin : b.aspect + margin,
-    bubble: kind === "puffer" || kind === "crab",
+    bubble: ["puffer", "crab", "jelly", "cog"].includes(kind),
     extraShell: kind === "crab",
     hp, max: hp, speed: s.speed * (boss ? 0.55 : 0.85 + b.rng() * 0.3) * (traits?.speed ?? 1), wob: b.rng() * 6, slow: 0,
   });
@@ -181,6 +198,35 @@ function reinforcements(b, m, eclipse) {
   }
 }
 
+// 魔王的招式只在越過血量門檻時發動一次，回血後也不會重複觸發。
+function bossMove(b, m) {
+  const phase = m.phase || 0;
+  if (m.kind === "titan") {
+    if (phase >= 2 || m.hp > m.max * (phase ? 0.3 : 0.7)) return;
+    // 連續重擊可能在第一趟衝刺前就打到三成血，第二趟留到衝完再蓄力。
+    if (m.charge > 0 || m.dash > 0) return;
+    m.charge = 1;
+  } else {
+    if (phase || m.hp > m.max / 2) return;
+    if (m.kind === "scorpion") {
+      m.bubble = m.extraShell = true;
+    } else if (m.kind === "kraken") {
+      for (const x of [0.18, 0.82]) {
+        for (const y of [0, b.aspect]) {
+          const st = STAGES[b.stage];
+          const hp = Math.ceil(st.hp / 2);
+          b.monsters.push({ id: b.nextId++, kind: "jelly", x, y, hp, max: hp, speed: st.speed, wob: 0, slow: 0, bubble: true });
+          b.events.push({ type: "portal", x, y });
+        }
+      }
+    } else if (m.kind === "stag") {
+      m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.15));
+    } else return;
+  }
+  m.phase = phase + 1;
+  b.events.push({ type: "bossMove", kind: m.kind, x: m.x, y: m.y });
+}
+
 function damage(b, m, dmg, by, weapon) {
   if (m.hp <= 0) return;
   if (m.bubble) {
@@ -193,6 +239,7 @@ function damage(b, m, dmg, by, weapon) {
   score.damage += Math.min(m.hp, dmg);
   m.hp -= dmg;
   if (m.hp <= 0) score.kills++;
+  else if (m.boss) bossMove(b, m);
   if (m.kind === "hare" && m.hp > 0 && m.hp <= m.max / 2 && !m.sprinting) {
     m.sprinting = true;
     m.speed *= 1.6;
@@ -266,6 +313,20 @@ function fire(b, t, w) {
       hitIds.add(cur.id); from = cur;
       cur = list.filter((n) => !hitIds.has(n.id) && n.hp > 0 && dist(n, from) < 0.25).sort((m, n) => dist(m, from) - dist(n, from))[0];
     }
+  } else if (w === "bomb") {
+    const target = list[0], r = 0.1 + lv * 0.025;
+    b.events.push({ type: w, p: t.p, x1: t.x, y1: t.y, x2: target.x, y2: target.y, r });
+    for (const m of list) if (dist(m, target) <= r) damage(b, m, d * (1 + 0.32 * (lv - 1)), t.p, w);
+  } else if (w === "vine") {
+    for (const m of list.slice(0, Math.ceil(lv / 2))) {
+      m.root = Math.max(m.root || 0, (0.45 + 0.09 * lv) * (m.boss ? 0.4 : 1));
+      b.events.push({ type: w, p: t.p, x1: t.x, y1: t.y, x2: m.x, y2: m.y });
+      damage(b, m, d * (1 + 0.4 * (lv - 1)), t.p, w);
+    }
+  } else if (w === "star") {
+    const target = list.reduce((a, m) => m.hp > a.hp ? m : a);
+    b.events.push({ type: w, p: t.p, x1: t.x, y1: t.y, x2: target.x, y2: target.y });
+    damage(b, target, d * (1 + 0.55 * (lv - 1)), t.p, w);
   } else if (w === "ice") {
     for (const m of list.slice(0, lv + 1)) { m.slow = 2.5; b.events.push({ type: "ice", p: t.p, x1: t.x, y1: t.y, x2: m.x, y2: m.y }); damage(b, m, d, t.p, w); }
   }
@@ -289,7 +350,11 @@ export function step(b, dt) {
   // 怪物往城堡走（被冰凍的走一半速度）
   for (const m of b.monsters) {
     if (m.hp <= 0) continue;
-    if (m.frozen > 0) { m.frozen -= dt; continue; }
+    if (m.root > 0 || m.frozen > 0) {
+      if (m.root > 0) m.root -= dt;
+      if (m.frozen > 0) m.frozen -= dt;
+      continue;
+    }
     const d = dist(m, c);
     if (d <= REACH) {
       m.hp = 0;
@@ -303,6 +368,7 @@ export function step(b, dt) {
       continue;
     }
     if (m.slow > 0) m.slow -= dt;
+    if (m.kind === "titan" && m.phase === 1 && m.hp <= m.max * 0.3) bossMove(b, m);
     if (m.kind === "owl" && d <= 0.32 && m.charge === undefined) m.charge = 0.75;
     if (m.charge > 0) {
       m.charge -= dt;

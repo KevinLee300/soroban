@@ -50,6 +50,9 @@ function noise({ t = 0, dur = 0.15, vol = 0.4, freq = 1200 }) {
 }
 
 const SOUNDS = {
+  bomb: () => { tone({ type: "triangle", f1: 270, f2: 50, dur: 0.19, vol: 0.19 }); noise({ dur: 0.14, vol: 0.12, freq: 720 }); },
+  vine: () => tone({ type: "sine", f1: 370, f2: 680, dur: 0.14, vol: 0.12 }),
+  star: () => [988, 1480].forEach((f, i) => tone({ type: "sine", f1: f, dur: 0.15, vol: 0.12, t: i * 0.055 })),
   vortex: () => { noise({ dur:0.55, freq:950, vol:0.19 }); [392,587,784,1175].forEach((f,i) => tone({ type:"sine", f1:f, f2:f*1.33, t:i*0.07, dur:0.27, vol:0.18 })); },
   portal: () => tone({ type:"triangle", f1:180, f2:810, dur:0.38, vol:0.24 }),
   meteor: () => { tone({ type: "triangle", f1: 1100, f2: 180, dur: 0.22, vol: 0.3 }); noise({ t: 0.18, dur: 0.18, vol: 0.25, freq: 850 }); },
@@ -74,7 +77,8 @@ const SOUNDS = {
   lose: () => [392, 370, 349, 262].forEach((f, i) => tone({ type: "triangle", f1: f, dur: 0.3, vol: 0.25, t: i * 0.25 })),
 };
 // 同一種聲音在 gap 秒內只響一次，怪物很多的時候才不會吵成一團
-const GAP = { portal: 0.3, arrow: 0.09, laser: 0.12, ice: 0.12, bolt: 0.1, wave: 0.2, kill: 0.07, castle: 0.15 };
+const GAP = { portal: 0.3, arrow: 0.09, laser: 0.12, ice: 0.12, bolt: 0.1, wave: 0.2, kill: 0.07, castle: 0.15,
+  bomb: 0.18, vine: 0.16, star: 0.16 };
 
 export function play(name) {
   if (!ctx || !soundOn() || !SOUNDS[name]) return;
