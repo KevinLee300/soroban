@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rounds, checkAnswer } from "../js/review.js";
-import { loadReview, saveReview, addProfile, selectProfile } from "../js/storage.js";
+import { rounds, checkAnswer, mistakeBatch } from "../js/review.js";
+import { loadReview, saveReview, addProfile, selectProfile, loadMistakes, updateMistake, logSession } from "../js/storage.js";
 import { matchingCollections } from "../js/catalog.js";
 
 test("紙本六回各十題，每個空格都要填，填錯後可用原題重試", () => {
@@ -60,10 +60,14 @@ test("時鐘、乘除都能在活動目錄找到期末考", () => {
   }
 });
 
-test("切換使用者或回次不會混用作答進度", t => {
+function tempStorage(t) {
   const data = new Map(), before = globalThis.localStorage;
   globalThis.localStorage = {getItem:k=>data.get(k), setItem:(k,v)=>data.set(k,v)};
   t.after(()=>{globalThis.localStorage=before;});
+}
+
+test("切換使用者或回次不會混用作答進度", t => {
+  tempStorage(t);
   const state = {done:5,missed:[2,4],sec:100};
   saveReview("review.clock.1",state);
   assert.equal(loadReview("review.times.1").done,0);
@@ -71,4 +75,51 @@ test("切換使用者或回次不會混用作答進度", t => {
   assert.equal(loadReview("review.clock.1").done,0);
   selectProfile("我");
   assert.deepEqual(loadReview("review.clock.1"),state);
+});
+
+test("舊版已完成與未完成的回次、歷史紀錄合併去重，排除其他課程和異常題號", t => {
+  tempStorage(t);
+  saveReview("review.clock.2",{done:2,missed:[0,2],sec:10});
+  saveReview("review.times.3",{done:10,missed:[9],sec:42});
+  const log = (id, wrong) => logSession({id,label:"測試",correct:7,total:10,wrong});
+  log("review.clock.2",["第 11 題　問時間","第 19 題　問時間","第 21 題　別回的題目"]);
+  log("review.times.2",["第 11 題　乘法","第 31 題　超過範圍","壞掉的文字"]);
+  log("times.practice",["第 1 題　不要收進來"]);
+  assert.deepEqual(loadMistakes().sort(),["clock.11","clock.13","clock.19","times.11","times.30"]);
+  for (const id of loadMistakes()) updateMistake(id,true);
+  assert.deepEqual(loadMistakes(),[]);
+  assert.deepEqual(loadReview("review.clock.2").missed,[0,2]);
+});
+
+test("錯題同題只收一次，重做原回仍保留，學會後又答錯會再收錄，家人清單分開", t => {
+  tempStorage(t);
+  updateMistake("times.5"); updateMistake("clock.5"); updateMistake("times.5");
+  updateMistake("times.31"); updateMistake("clock.0");
+  saveReview("review.times.1",{done:0,missed:[],sec:0});
+  assert.deepEqual(loadMistakes(),["clock.5","times.5"]);
+  updateMistake("clock.5",true);
+  assert.deepEqual(loadMistakes(),["times.5"]);
+  addProfile("另一位");
+  assert.deepEqual(loadMistakes(),[]);
+  updateMistake("clock.1");
+  selectProfile("我");
+  updateMistake("clock.5");
+  assert.deepEqual(loadMistakes(),["times.5","clock.5"]);
+});
+
+test("加強練習能按科選、一題也能練、混合時輪流出題，題號對應原本的互動題", () => {
+  const ids = ["times.19","times.30","clock.10","clock.11","clock.21"];
+  assert.deepEqual(mistakeBatch([],"all"),[]);
+  assert.equal(mistakeBatch(["clock.1"],"clock").length,1);
+  assert.deepEqual(mistakeBatch(ids,"times").map(e=>e.number),[19,30]);
+  const batch = mistakeBatch(ids,"all");
+  assert.deepEqual(batch.map(e=>e.number),[10,19,11,30,21]);
+  assert.equal(batch[0].q.set,true);
+  assert.equal(batch[1].q.compare,true);
+  assert.equal(batch[2].q.period,"下午");
+  assert.equal(batch[3].q,rounds.times[2][9]);
+  assert.equal(batch[4].q,rounds.clock[2][0]);
+  const many = Array.from({length:30},(_,i)=>"times."+(i+1));
+  assert.equal(mistakeBatch(many,"times").length,10);
+  assert.equal(mistakeBatch(["clock.3",...many],"all").length,10);
 });

@@ -10,6 +10,13 @@
 .rv-book h2 { margin: 0; font: 28px var(--f-display); }
 .rv-book a { padding: 18px 0; margin: 0 20px; display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: center; text-decoration: none; color: var(--ink); }
 .rv-book a + a { border-top: 1px solid var(--line); }
+.rv-mistakes { display: flex; flex-direction: column; }
+.rv-mistakes > div { margin: 0 18px; padding: 14px 0; display: grid; gap: 4px; border-bottom: 1px solid var(--line); }
+.rv-mistakes > div span { color: var(--muted); }
+.rv-mistakes a { margin-top: auto; }
+.rv-mistakes a strong { grid-row: 1; }
+.rv-menu-nav { display: flex; justify-content: space-between; gap: 8px; }
+.rv-menu-nav [data-player] { overflow: hidden; text-overflow: ellipsis; max-width: min(30vw,12em); white-space: nowrap; }
 .rv-book a:is(:focus-visible,:hover) b { color: var(--rv); }
 .rv-book a span { font-size: 14px; color: var(--muted); }
 .rv-book a b { font: clamp(18px,2.4vw,23px)/1.4 var(--f-display); }

@@ -71,6 +71,42 @@ export function saveReview(id, progress) {
   try { localStorage.setItem(reviewKey(id), JSON.stringify(progress)); } catch { /* 本回仍可繼續 */ }
 }
 
+// 第一次打開時，合併舊版各回進度和完成過的練習。空清單也要保存，避免又匯入已經學會的題目。
+const mistakesKey = () => scoped("soroban.reviewMistakes.v1");
+const validMistake = id => typeof id === "string" && /^(clock|times)\.([1-9]|[12]\d|30)$/.test(id);
+export function loadMistakes() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(mistakesKey()));
+    if (Array.isArray(saved)) return [...new Set(saved.filter(validMistake))];
+  } catch { /* 從已存的練習還原 */ }
+  const ids = new Set();
+  for (const subject of ["clock","times"]) {
+    for (let r=1; r<=3; r++) {
+      const progress = loadReview(`review.${subject}.${r}`);
+      for (const i of progress.missed) ids.add(subject + "." + ((r-1)*10+i+1));
+    }
+  }
+  for (const entry of loadLog()) {
+    const match = /^review\.(clock|times)\.([123])$/.exec(entry?.id);
+    if (!match || !Array.isArray(entry.w)) continue;
+    for (const text of entry.w) {
+      const n = Number(/^第\s*(\d+)\s*題/.exec(text)?.[1]);
+      if (Math.ceil(n/10) === Number(match[2])) ids.add(match[1] + "." + n);
+    }
+  }
+  saveMistakes([...ids]);
+  return [...ids];
+}
+function saveMistakes(ids) {
+  try { localStorage.setItem(mistakesKey(),JSON.stringify(ids)); } catch { /* 仍可完成本次練習 */ }
+}
+export function updateMistake(id, mastered = false) {
+  if (!validMistake(id)) return;
+  const ids = loadMistakes().filter(item => item !== id);
+  if (!mastered) ids.push(id);
+  saveMistakes(ids);
+}
+
 // 今天的日期（用這台裝置的時區），格式 2026-11-17
 export function today(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
