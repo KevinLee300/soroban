@@ -135,3 +135,5 @@
 - ✅ Codex 完成（`codex/castle-four-realms`）第 13–16 關、四位專屬魔王、三種新武器與招式特效。
 
 - ✅ Codex 完成（`codex/castle-combo-events`）守城堡主動大絕招、三種隨機事件和八種武器進化。
+
+- ✅ Codex 完成（`codex/grade2-final-review`）小二上學期期末考複習，紙本 60 題轉為六回平板練習，支援提示、重試和接續進度。

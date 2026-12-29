@@ -39,7 +39,8 @@ export function renderGrade2(unitNumber, lessonNumber) {
   const unit = units[u], item = unit?.lessons[i];
   if (!item) {
     const progress = loadProgress();
-    host.innerHTML = '<a class="back" href="#home">← 回首頁</a><h1>二上數學教室</h1>' + units.map((unit, u) =>
+    host.innerHTML = '<a class="back" href="#home">← 回首頁</a><h1>二上數學教室</h1>' +
+      '<a class="catalog-entry" href="#review"><span><b>小二上學期期末考複習</b><small>時鐘和九九乘法，分成六回練習。</small></span>→</a>' + units.map((unit, u) =>
       '<section class="board pboard"><h2>第 ' + (u + 6) + ' 單元　' + unit.title + '</h2><div class="ctrls">' +
       unit.lessons.map((item, i) => '<a class="btn" href="' + url(u, i) + '">' + item.title + (progress[key(u,i)] ? " ✓" : "") + '</a>').join("") + '</div></section>').join("");
     return;

@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&family=Fredoka:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/review.css">
 <script type="module" src="js/app.js"></script>
 <script type="module" src="js/pwa.js"></script>
 <script type="module" src="js/voiceui.js"></script>
@@ -47,6 +48,7 @@
     <div class="board reward-board" id="homeRewards"></div>
     <h2>常用教室</h2>
     <div class="homecards">
+    <a class="lvcard mathcard" href="#review"><span class="lvnum">習</span><span class="lvtext"><b>小二上學期期末考複習</b><small>時鐘、九九乘法各 30 題。每回 10 題，有提示可以再試。</small></span></a>
     <a class="lvcard timescard" href="#grade2"><span class="lvnum">二</span><span class="lvtext"><b>二上數學教室</b><small>學兩步驟加減、乘法、看時鐘和圖形</small></span></a>
     <a class="lvcard abacuscard" href="#abacus"><span class="lvnum">珠</span><span class="lvtext"><b>珠算闖關</b><small>看動畫學口訣，再撥算盤練習，一關一關闖</small></span><span id="abacusStars"></span></a>
     <a class="lvcard duocard" href="#duo"><span class="lvnum">守</span><span class="lvtext"><b>一起守城堡</b><small>兩個人用同一台平板，各自答題升級砲塔，一起打退湧進來的怪物</small></span></a>
@@ -74,6 +76,7 @@
 
   <!-- 珠算：關卡地圖 -->
   <section id="view-grade2" class="stack" hidden></section>
+  <section id="view-review" class="stack" hidden></section>
 
   <section id="view-abacus" class="stack" hidden>
     <div>

@@ -56,6 +56,21 @@ const LOG = "soroban.log.v1";
 const DAILY = "soroban.daily.v1";
 const scoped = (base) => (activeProfile() === "我" ? base : `${base}.${encodeURIComponent(activeProfile())}`);
 
+// 每回各自保存，重做一回不會改到其他回或其他家人。
+const reviewKey = id => scoped("soroban.review.v1." + id);
+export function loadReview(id) {
+  try {
+    const data = JSON.parse(localStorage.getItem(reviewKey(id)));
+    if (Number.isInteger(data?.done) && data.done >= 0 && data.done <= 10 &&
+        Array.isArray(data.missed) && data.missed.every(i => Number.isInteger(i) && i >= 0 && i <= data.done && i < 10) &&
+        Number.isFinite(data.sec) && data.sec >= 0) return data;
+  } catch { /* 使用空白紀錄 */ }
+  return { done: 0, missed: [], sec: 0 };
+}
+export function saveReview(id, progress) {
+  try { localStorage.setItem(reviewKey(id), JSON.stringify(progress)); } catch { /* 本回仍可繼續 */ }
+}
+
 // 今天的日期（用這台裝置的時區），格式 2026-11-17
 export function today(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
