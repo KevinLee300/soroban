@@ -7,6 +7,7 @@ import { canSpeak, speak, stopSpeak } from "./speech.js";
 import { loadProgress, saveStars, loadProfiles, activeProfile, selectProfile, addProfile, logSession, loadGrade, saveGrade } from "./storage.js";
 import { renderDrill } from "./drill.js";
 import { renderGrade2 } from "./grade2app.js";
+import { renderReview } from "./reviewapp.js";
 import { createCoinTray } from "./coins.js";
 import { renderMathHome, openGame, leaveGame } from "./kidsapp.js";
 import { renderDaily, renderParent } from "./records.js";
@@ -42,6 +43,8 @@ function route() {
   $("view-catalog").hidden = !catalog;
   const grade2 = location.hash.match(/^#grade2(?:-(\d+)-(\d+))?$/);
   $("view-grade2").hidden = !grade2;
+  const review = location.hash.match(/^#review(?:-(clock|times)-([123]))?$/);
+  $("view-review").hidden = !review;
   // #level-2 是關卡；#level-2-add 是直接進這一關的「加法」練習（每日任務用）
   const m = location.hash.match(/^#level-(\d+)(?:-([a-z0-9]+))?$/);
   const lv = m && LEVELS.find((l) => l.id === +m[1] && l.ready);
@@ -74,7 +77,7 @@ function route() {
   $("view-parent").hidden = !parent;
   const abacus = !lv && location.hash === "#abacus";
   $("view-abacus").hidden = !abacus;
-  $("view-home").hidden = !!play || catalog || !!grade2 || !!lv || drill || math || game || parent || sheet || clock || times || duo || abacus;
+  $("view-home").hidden = !!play || catalog || !!grade2 || !!review || !!lv || drill || math || game || parent || sheet || clock || times || duo || abacus;
   $("view-level").hidden = !lv;
   $("view-drill").hidden = !drill;
   $("view-math").hidden = !math;
@@ -86,6 +89,7 @@ function route() {
     else link.removeAttribute("aria-current");
   }
   if (catalog) renderCatalog();
+  else if (review) renderReview(review[1], Number(review[2]));
   else if (play) renderPlay(play);
   else if (grade2) renderGrade2(grade2[1], grade2[2]);
   else if (lv) {

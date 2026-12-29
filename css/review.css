@@ -1,0 +1,79 @@
+/* 小二上期末考：和紙本相同，時鐘用綠色、乘法用紫色。 */
+#view-review { gap: 14px; }
+#view-review .back { align-self: flex-start; display: flex; align-items: center; min-height: 44px; }
+#view-review [data-book="clock"] { --rv: var(--plus); --wash: var(--plus-soft); }
+#view-review [data-book="times"] { --rv: var(--minus); --wash: var(--minus-soft); }
+.rv-books { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.rv-book, .rv-page { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; }
+.rv-book header { display: flex; align-items: center; gap: 14px; background: var(--wash); color: var(--rv); padding: 20px; font-weight: 600; }
+.rv-book svg { width: 66px; }
+.rv-book h2 { margin: 0; font: 28px var(--f-display); }
+.rv-book a { padding: 18px 0; margin: 0 20px; display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: center; text-decoration: none; color: var(--ink); }
+.rv-book a + a { border-top: 1px solid var(--line); }
+.rv-book a:is(:focus-visible,:hover) b { color: var(--rv); }
+.rv-book a span { font-size: 14px; color: var(--muted); }
+.rv-book a b { font: clamp(18px,2.4vw,23px)/1.4 var(--f-display); }
+.rv-book a strong { color: var(--rv); grid-area: 1 / 2 / 3; border-radius: 14px; padding: 10px 14px; background: var(--wash); white-space: nowrap; }
+.rv-book progress { grid-column: span 2; width: 100%; height: 7px; border: 0; border-radius: 12px; overflow: hidden; background: var(--line); appearance: none; margin-top: 5px; }
+.rv-book progress::-webkit-progress-bar { background: var(--line); }
+.rv-book progress::-webkit-progress-value { background: var(--rv); }
+.rv-book progress::-moz-progress-bar { background: var(--rv); }
+.rv-page { padding: clamp(16px,3vw,32px); }
+.rv-row, .rv-actions, .rv-options, .rv-form, .rv-finish .ctrls { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.rv-row { justify-content: space-between; color: var(--rv); font-size: clamp(14px,2.2vw,19px); }
+.rv-row span { color: var(--muted); white-space: nowrap; }
+.rv-track { display: flex; gap: 5px; margin: 12px 0 24px; }
+.rv-track i { background: var(--line); height: 8px; border-radius: 6px; flex: 1; }
+.rv-track .past { background: var(--rv); }
+.rv-track .now { background: var(--glow); }
+.rv-task { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(16px,4vw,44px); align-items: center; }
+.rv-question, .rv-work { text-align: center; display: grid; gap: 16px; min-width: 0; align-content: center; }
+.rv-question h1 { font-size: clamp(23px,3.2vw,32px); line-height: 1.55; }
+.rv-question p { margin: 0; color: var(--muted); }
+.rv-hint { padding: 12px; font-size: 17px; border-radius: 14px; background: var(--t4); }
+.rv-hint:empty { display: none; }
+.rv-success { background: var(--plus-soft); color: var(--plus); font-weight: 700; }
+.rv-dots { display: grid; grid-template-columns: repeat(var(--cols), 13px); gap: 5px; margin: 12px auto 0; justify-content: center; }
+.rv-dots i { height: 13px; border-radius: 50%; background: var(--rv); }
+.rv-face { line-height: 0; }
+.rv-clock { width: min(100%, 34vh, 308px); font: 600 18px var(--f-num); touch-action: manipulation; user-select: none; }
+.rv-work .btn { min-height: 52px; font-size: 18px; font-weight: 600; padding: 6px 10px; touch-action: manipulation; }
+.rv-work .btn:active:enabled { background: var(--wash); color: var(--rv); }
+.rv-work .btn[aria-pressed=true] { border-color: var(--rv); background: var(--wash); color: var(--rv); }
+.rv-options .btn, .rv-actions .btn { flex: 1; }
+.rv-actions .primary { flex: 2; }
+.rv-form { font: 600 clamp(23px,3vw,32px) var(--f-num); flex-wrap: wrap; gap: 7px; }
+.rv-form small { font: 18px var(--f-body); }
+.rv-form .rv-slot { width: clamp(52px,7vw,74px); font: 600 26px var(--f-num); padding: 3px; }
+.rv-work .right, .rv-work .right:disabled { color: var(--plus); border-color: var(--plus); background: var(--plus-soft); opacity: 1; }
+.rv-work [data-slot][aria-pressed=true] { border-color: var(--glow); background: var(--t4); color: var(--ink); box-shadow: 0 0 0 1px var(--glow); }
+.rv-work .right:not(:disabled)::after { content: "✓"; font-size: 12px; vertical-align: top; }
+.rv-work [aria-pressed=true]:disabled { opacity: 1; }
+.rv-pad { display: grid; gap: 8px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.rv-pad .btn { font: 600 25px var(--f-num); background: var(--bg); border: none; min-height: clamp(48px,7vh,66px); }
+.rv-pad .btn:nth-child(10), .rv-pad .btn:last-child { font: 17px var(--f-body); color: var(--muted); }
+.rv-finish { text-align: center; padding: 24px 0; }
+.rv-medal { margin: auto; width: 90px; height: 90px; border-radius: 50%; font: bold 52px/90px var(--f-num); color: var(--rv); background: var(--wash); }
+.rv-finish .btn { min-height: 48px; }
+@media (max-width: 730px) {
+  .rv-books, .rv-task { grid-template-columns: minmax(0,1fr); }
+  .rv-book header { padding: 12px 18px; }
+  .rv-book svg { width: 48px; }
+  .rv-book a { padding: 12px 0; margin: 0 14px; }
+  .rv-book a strong { padding: 8px; }
+  .rv-form { font-size: 21px; gap: 4px; }
+  .rv-question, .rv-work { gap: 10px; }
+  .rv-track { margin: 8px 0 14px; }
+  .rv-clock { width: min(100%, 25vh, 228px); }
+  .rv-task:has(.rv-pad) .rv-question:has(.rv-hint:not(:empty)) .rv-clock { width: min(100%, 20vh, 190px); }
+  .rv-hint { padding: 8px; font-size: 15px; }
+  .rv-dots { gap: 4px; grid-template-columns: repeat(var(--cols), 10px); }
+  .rv-dots i { height: 10px; }
+  .rv-work .btn { padding: 4px; min-height: 46px; }
+  .rv-pad { gap: 6px; }
+  .rv-row { align-items: start; }
+  .rv-work .rv-slot { width: 49px; }
+  .rv-actions .btn { font-size: 16px; }
+  .wrap:has(#view-review:not([hidden])) { padding-block: 4px; }
+  #view-review { gap: 4px; }
+}

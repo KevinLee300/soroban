@@ -25,6 +25,9 @@ const kidsTopics = {
 const unitTopics = ["加減", "乘除", "時間", "乘除", "圖形與測量"];
 
 export const collections = [
+  { title: "小二上學期期末考複習", entries: [
+    entry("#review", "小二上學期期末考複習", "看鐘面、推算時間和九九乘法，各 30 題。", "基礎練習、進階挑戰", "做練習", "時間、乘除")
+  ] },
   { title: "動手玩數學", entries: playGames.map(g =>
     entry("#play-" + g.id, g.title, g.sub, "剛開始學、基礎練習", g.method || "動手玩", g.topic)) },
   { title: "幼兒數學", entries: GAMES.map(g =>

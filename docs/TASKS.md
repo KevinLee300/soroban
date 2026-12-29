@@ -136,4 +136,4 @@
 
 - ✅ Codex 完成（`codex/castle-combo-events`）守城堡主動大絕招、三種隨機事件和八種武器進化。
 
-- 🔨 進行中：Codex，小二上學期期末考複習，時鐘與九九乘法各 30 題。
+- ✅ Codex 完成（`codex/grade2-final-review`）小二上學期期末考複習，紙本 60 題轉為六回平板練習，支援提示、重試和接續進度。
