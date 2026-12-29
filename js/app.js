@@ -43,7 +43,7 @@ function route() {
   $("view-catalog").hidden = !catalog;
   const grade2 = location.hash.match(/^#grade2(?:-(\d+)-(\d+))?$/);
   $("view-grade2").hidden = !grade2;
-  const review = location.hash.match(/^#review(?:-(clock|times)-([123]))?$/);
+  const review = location.hash.match(/^#review(?:-(clock|times)-([123])|-(wrong)(?:-(all|clock|times))?)?$/);
   $("view-review").hidden = !review;
   // #level-2 是關卡；#level-2-add 是直接進這一關的「加法」練習（每日任務用）
   const m = location.hash.match(/^#level-(\d+)(?:-([a-z0-9]+))?$/);
@@ -89,7 +89,7 @@ function route() {
     else link.removeAttribute("aria-current");
   }
   if (catalog) renderCatalog();
-  else if (review) renderReview(review[1], Number(review[2]));
+  else if (review) renderReview(review[1], Number(review[2]), review[4] || review[3]);
   else if (play) renderPlay(play);
   else if (grade2) renderGrade2(grade2[1], grade2[2]);
   else if (lv) {

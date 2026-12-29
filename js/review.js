@@ -100,6 +100,23 @@ const wordProblems = stories.map(([prompt,a,b,unit]) => ({
 
 export const rounds = { clock:[readClock,shiftClock,elapsed], times:[oral,blanks,wordProblems] };
 
+// 紙本題號在各科從 1 起算。混合練習兩科輪流，讓一次最多十題的練習也能練到兩科。
+export function mistakeBatch(ids, mode) {
+  const grouped = { clock:[], times:[] };
+  for (const id of ids) {
+    const [subject, raw] = id.split(".");
+    const number = Number(raw), round = Math.ceil(number/10);
+    grouped[subject].push({ subject, number, round, q: rounds[subject][round-1][(number-1)%10] });
+  }
+  if (mode !== "all") return grouped[mode].slice(0,10);
+  const batch = [];
+  for (let i=0; i<10 && batch.length<10; i++) {
+    if (grouped.clock[i]) batch.push(grouped.clock[i]);
+    if (grouped.times[i]) batch.push(grouped.times[i]);
+  }
+  return batch.slice(0,10);
+}
+
 export function checkAnswer(q, values, part) {
   const fields = q.answer.map((n,i) => q.compare ? values[i] === n :
     /^\d{1,2}$/.test(values[i]) && Number(values[i]) === n);
